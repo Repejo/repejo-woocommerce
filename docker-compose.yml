@@ -1,0 +1,68 @@
+# Local WordPress + WooCommerce environment for testing Repejo för WooCommerce.
+#
+#   docker compose up -d          # start WordPress + MariaDB
+#   docker compose run --rm setup # install WP + WooCommerce, activate plugin, seed a test product
+#   open http://localhost:8081
+#
+# WordPress runs at http://localhost:8081  (admin / admin at /wp-admin)
+# Port 8081 so it can run next to the repejo-wp-plugin environment on 8080.
+# The plugin source is bind-mounted, so edits on disk are live immediately.
+
+services:
+  db:
+    image: mariadb:11
+    environment:
+      MARIADB_DATABASE: wordpress
+      MARIADB_USER: wordpress
+      MARIADB_PASSWORD: wordpress
+      MARIADB_ROOT_PASSWORD: rootpassword
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  wordpress:
+    image: wordpress:php8.2-apache
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8081:80"
+    environment:
+      WORDPRESS_DB_HOST: db:3306
+      WORDPRESS_DB_USER: wordpress
+      WORDPRESS_DB_PASSWORD: wordpress
+      WORDPRESS_DB_NAME: wordpress
+      WORDPRESS_DEBUG: "1"
+    volumes:
+      - wp_data:/var/www/html
+      - ./:/var/www/html/wp-content/plugins/repejo-woocommerce
+
+  # One-shot provisioner. Run it after `up`; it exits when done.
+  setup:
+    image: wordpress:cli-php8.2
+    profiles: ["setup"] # Not started by `up`; only by `run --rm setup`.
+    # The CLI image's www-data is uid 82 (Alpine) but the WordPress image owns
+    # its files as uid 33 (Debian). Match it so WP-CLI can install plugins.
+    user: "33:33"
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      WORDPRESS_DB_HOST: db:3306
+      WORDPRESS_DB_USER: wordpress
+      WORDPRESS_DB_PASSWORD: wordpress
+      WORDPRESS_DB_NAME: wordpress
+      WP_CLI_CACHE_DIR: /tmp/wp-cli-cache
+    volumes:
+      - wp_data:/var/www/html
+      - ./:/var/www/html/wp-content/plugins/repejo-woocommerce
+      - ./bin/wp-setup.sh:/wp-setup.sh:ro
+    entrypoint: ["bash", "/wp-setup.sh"]
+
+volumes:
+  db_data:
+  wp_data:

@@ -1,0 +1,18 @@
+{
+	"name": "repejo/repejo-woocommerce",
+	"description": "Connects WooCommerce stores to Repejo.",
+	"type": "wordpress-plugin",
+	"license": "GPL-2.0-or-later",
+	"require": {
+		"php": ">=7.4",
+		"yahnis-elsts/plugin-update-checker": "^5.4"
+	},
+	"require-dev": {
+		"php-stubs/woocommerce-stubs": "^9.0",
+		"php-stubs/wordpress-stubs": "^6.5"
+	},
+	"config": {
+		"optimize-autoloader": true,
+		"sort-packages": true
+	}
+}

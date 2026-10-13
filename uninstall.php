@@ -1,0 +1,13 @@
+<?php
+/**
+ * Removes all plugin data on uninstall. Add every option, meta key and
+ * scheduled action the plugin creates here.
+ *
+ * @package Repejo\WooCommerce
+ */
+
+declare(strict_types=1);
+
+if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
+	exit;
+}
