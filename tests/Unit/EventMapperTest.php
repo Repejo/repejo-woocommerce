@@ -35,6 +35,7 @@ final class EventMapperTest extends TestCase {
 				'currency'            => 'SEK',
 				'metadata'            => array( 'wc_order_id' => '42', 'wc_order_key' => 'wc_order_abc' ),
 				'payment_method_type' => 'swish',
+				'used_payment_method' => 'swish_onetime',
 				'receivable_id'       => 'rec_1',
 				'transaction_id'      => 'trx_1',
 			),
@@ -46,9 +47,26 @@ final class EventMapperTest extends TestCase {
 		$decision = EventMapper::decide( 'payment_session.succeeded', $this->succeeded(), $this->order() );
 
 		$this->assertSame( Decision::COMPLETE, $decision->action );
-		$this->assertSame( 'trx_1', $decision->transaction_id );
+		$this->assertSame( 'rec_1', $decision->transaction_id );
 		$this->assertSame( 'rec_1', $decision->receivable_id );
-		$this->assertSame( 'swish', $decision->payment_method );
+		$this->assertSame( 'swish_onetime', $decision->payment_method );
+	}
+
+	public function test_the_thank_you_sync_completes_with_the_same_method_and_transaction_as_the_webhook(): void {
+		$webhook = EventMapper::decide( 'payment_session.succeeded', $this->succeeded(), $this->order() );
+		$sync    = EventMapper::decide(
+			'payment_session.succeeded',
+			array( 'id' => 'pls_2', 'amount' => '365.00', 'currency' => 'SEK', 'receivable_id' => 'rec_1', 'used_payment_method' => 'swish_onetime' ),
+			$this->order()
+		);
+
+		$this->assertSame( array( $webhook->payment_method, $webhook->transaction_id, $webhook->message ), array( $sync->payment_method, $sync->transaction_id, $sync->message ) );
+		$this->assertStringContainsString( 'betalsätt swish_onetime', $sync->message );
+	}
+
+	public function test_an_ignored_event_answers_ignored(): void {
+		$this->assertSame( 'ignored', EventMapper::decide( 'unknown.event', array(), $this->order() )->result() );
+		$this->assertSame( 'complete', EventMapper::decide( 'payment_session.succeeded', $this->succeeded(), $this->order() )->result() );
 	}
 
 	public function test_succeeded_from_an_earlier_attempt_still_completes(): void {
@@ -110,7 +128,7 @@ final class EventMapperTest extends TestCase {
 
 		$this->assertSame( Decision::COMPLETE, $decision->action );
 		$this->assertTrue( $decision->after_cancel );
-		$this->assertSame( 'trx_1', $decision->transaction_id );
+		$this->assertSame( 'rec_1', $decision->transaction_id );
 		$this->assertStringContainsString( 'Betalning mottagen efter att ordern avbrutits', $decision->message );
 	}
 
@@ -167,7 +185,7 @@ final class EventMapperTest extends TestCase {
 		);
 
 		$this->assertSame( Decision::COMPLETE, $decision->action );
-		$this->assertSame( 'bg_1', $decision->transaction_id );
+		$this->assertSame( 'rec_1', $decision->transaction_id );
 	}
 
 	public function test_an_unpaid_receivable_changes_nothing(): void {

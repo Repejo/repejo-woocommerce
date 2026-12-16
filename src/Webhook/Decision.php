@@ -30,7 +30,7 @@ final class Decision {
 	/** @var string Order note, or why the event was ignored. */
 	public $message;
 
-	/** @var string */
+	/** @var string The order's transaction id: Repejo's receivable id (rec_…). */
 	public $transaction_id;
 
 	/** @var string */
@@ -54,6 +54,13 @@ final class Decision {
 		$this->transaction_id = $transaction_id;
 		$this->receivable_id  = $receivable_id;
 		$this->payment_method = $payment_method;
+	}
+
+	/**
+	 * The webhook response's result.
+	 */
+	public function result(): string {
+		return self::IGNORE === $this->action ? 'ignored' : $this->action;
 	}
 
 	public static function ignore( string $reason ): self {

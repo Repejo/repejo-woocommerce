@@ -100,7 +100,7 @@ final class WebhookController {
 			)
 		);
 
-		return new \WP_REST_Response( array( 'result' => $decision->action ), 200 );
+		return new \WP_REST_Response( array( 'result' => $decision->result() ), 200 );
 	}
 
 	/**

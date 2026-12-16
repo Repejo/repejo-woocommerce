@@ -58,12 +58,12 @@ final class EventMapper {
 			return Decision::on_hold( $mismatch );
 		}
 
-		$method = self::string( $data, 'payment_method_type' );
+		$method = self::used_payment_method( $data );
 
 		if ( in_array( $order->status, array( 'cancelled', 'failed' ), true ) ) {
 			return Decision::complete_after_cancel(
 				sprintf( 'Betalning mottagen efter att ordern avbrutits (session %s, betalsätt %s). Kontrollera att varorna finns kvar.', $session_id, '' === $method ? 'okänt' : $method ),
-				self::string( $data, 'transaction_id' ),
+				self::string( $data, 'receivable_id' ),
 				self::string( $data, 'receivable_id' ),
 				$method,
 				$session_id
@@ -72,7 +72,7 @@ final class EventMapper {
 
 		return Decision::complete(
 			sprintf( 'Betalningen är genomförd i Repejo (session %s, betalsätt %s).', $session_id, '' === $method ? 'okänt' : $method ),
-			self::string( $data, 'transaction_id' ),
+			self::string( $data, 'receivable_id' ),
 			self::string( $data, 'receivable_id' ),
 			$method,
 			$session_id
@@ -171,7 +171,7 @@ final class EventMapper {
 
 		return Decision::complete(
 			sprintf( 'Betalningen har kommit in till Repejo (%s).', $receivable_id ),
-			self::string( $data, 'external_transaction_id' ),
+			$receivable_id,
 			$receivable_id,
 			$method
 		);
@@ -221,6 +221,18 @@ final class EventMapper {
 			Money::format( $order->total_minor ),
 			$order->currency
 		);
+	}
+
+	/**
+	 * The method as GET /payment_session returns it (swish_onetime, card,
+	 * invoice), so the webhook and the thank-you sync record the same value.
+	 *
+	 * @param array<string, mixed> $data
+	 */
+	private static function used_payment_method( array $data ): string {
+		$method = self::string( $data, 'used_payment_method' );
+
+		return '' !== $method ? $method : self::string( $data, 'payment_method_type' );
 	}
 
 	/**

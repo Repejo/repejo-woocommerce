@@ -127,7 +127,7 @@ final class PaymentSessions {
 				'amount'              => $session['amount'] ?? null,
 				'currency'            => $session['currency'] ?? null,
 				'receivable_id'       => $session['receivable_id'] ?? '',
-				'payment_method_type' => $session['used_payment_method'] ?? '',
+				'used_payment_method' => $session['used_payment_method'] ?? '',
 			);
 			OrderLock::run(
 				$order->get_id(),
