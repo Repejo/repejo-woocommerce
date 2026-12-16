@@ -31,8 +31,12 @@
 		}
 	}
 
+	function clearErrors() {
+		$('.woocommerce-NoticeGroup-checkout, .woocommerce-error, .woocommerce-message, .is-error, .is-success, .checkout-inline-error-message').remove();
+	}
+
 	function showErrorHtml($form, html) {
-		$('.woocommerce-NoticeGroup-checkout, .woocommerce-error, .woocommerce-message, .is-error, .is-success').remove();
+		clearErrors();
 		$form.prepend('<div class="woocommerce-NoticeGroup woocommerce-NoticeGroup-checkout">' + html + '</div>');
 		var $notices = $('.woocommerce-NoticeGroup-checkout');
 		if ($.scroll_to_notices) {
@@ -260,8 +264,21 @@
 			if (carrier) R.setAmount(R.find(), carrier.getAttribute('data-amount'), carrier.getAttribute('data-currency'));
 		}
 
+		// Company fields are optional to WooCommerce, which labels them so,
+		// but required once the company box is ticked.
+		function markCompanyFieldsRequired(required) {
+			$form.find('.repejo-company-field').each(function () {
+				var $label = $(this).find('label').first();
+				$label.find('.optional').toggle(!required);
+				$label.find('abbr.repejo-required').remove();
+				if (required) $label.append('<abbr class="required repejo-required" title="' + escapeHtml(params.i18n.required) + '">*</abbr>');
+				$(this).find(':input').attr('aria-required', required ? 'true' : null);
+			});
+		}
+
 		function syncCompany() {
 			var details = companyDetails();
+			markCompanyFieldsRequired(!!details);
 			$form.toggleClass('repejo-is-company', !!details);
 			R.setCompany(R.find(), details);
 			schedule();
@@ -293,6 +310,7 @@
 				validated = false;
 				return true;
 			}
+			clearErrors();
 			R.validate().then(
 				function (result) {
 					if (result && result.ok) {
@@ -317,6 +335,7 @@
 
 		R.onBeforeWalletPay(function () {
 			return new Promise(function (resolve, reject) {
+				clearErrors();
 				$form.addClass('processing');
 				block($form);
 				$.ajax({
@@ -374,6 +393,7 @@
 			event.preventDefault();
 			if (busy) return false;
 			busy = true;
+			clearErrors();
 			block($form);
 
 			R.validate()

@@ -90,6 +90,7 @@ final class ClassicCheckout {
 				'notLoaded'  => __( 'Betalningen kunde inte laddas. Ladda om sidan och försök igen.', 'repejo-woocommerce' ),
 				'payFailed'  => __( 'Betalningen genomfördes inte. Försök igen eller välj ett annat betalsätt.', 'repejo-woocommerce' ),
 				'incomplete' => __( 'Fyll i betaluppgifterna.', 'repejo-woocommerce' ),
+				'required'   => __( 'obligatoriskt', 'repejo-woocommerce' ),
 			),
 		);
 		if ( $pay_page ) {
