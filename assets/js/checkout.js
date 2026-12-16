@@ -269,6 +269,7 @@
 	}
 
 	function initOrderPay() {
+		if (!params.orderId) return;
 		var $form = $('#order_review');
 		var busy = false;
 

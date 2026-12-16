@@ -91,13 +91,24 @@ final class ClassicCheckout {
 			),
 		);
 		if ( $pay_page ) {
-			$order_id          = absint( get_query_var( 'order-pay' ) );
-			$order             = wc_get_order( $order_id );
-			$params['ajaxUrl'] = \WC_AJAX::get_endpoint( self::PAY_ORDER_AJAX );
-			$params['nonce']   = wp_create_nonce( self::PAY_ORDER_AJAX );
-			$params['orderId'] = $order_id;
-			$params['key']     = $order instanceof \WC_Order ? $order->get_order_key() : '';
-			$params['company'] = $order instanceof \WC_Order ? self::invoice_details( $order ) : null;
+			$order = wc_get_order( absint( get_query_var( 'order-pay' ) ) );
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			$key = isset( $_GET['key'] ) ? sanitize_text_field( wp_unslash( $_GET['key'] ) ) : '';
+			if ( $order instanceof \WC_Order ) {
+				$params = array_merge(
+					$params,
+					OrderPayAccess::order_params(
+						OrderPayAccess::check_order( $order, $key ),
+						array(
+							'ajaxUrl' => \WC_AJAX::get_endpoint( self::PAY_ORDER_AJAX ),
+							'nonce'   => wp_create_nonce( self::PAY_ORDER_AJAX ),
+							'orderId' => $order->get_id(),
+							'key'     => $order->get_order_key(),
+							'company' => self::invoice_details( $order ),
+						)
+					)
+				);
+			}
 		}
 		wp_localize_script( 'repejo-wc-checkout', 'repejoWc', $params );
 	}
@@ -152,11 +163,22 @@ final class ClassicCheckout {
 		$key      = isset( $_POST['key'] ) ? sanitize_text_field( wp_unslash( $_POST['key'] ) ) : '';
 		$order    = wc_get_order( $order_id );
 
-		if ( ! $order instanceof \WC_Order || ! hash_equals( (string) $order->get_order_key(), $key ) || ! $order->needs_payment() ) {
+		if ( ! $order instanceof \WC_Order ) {
 			wp_send_json( array( 'result' => 'failure', 'message' => __( 'Ordern kan inte betalas.', 'repejo-woocommerce' ) ), 400 );
 		}
-		if ( $order->get_customer_id() > 0 && get_current_user_id() !== $order->get_customer_id() ) {
-			wp_send_json( array( 'result' => 'failure', 'message' => __( 'Logga in för att betala ordern.', 'repejo-woocommerce' ) ), 403 );
+		switch ( OrderPayAccess::check_order( $order, $key ) ) {
+			case OrderPayAccess::WRONG_KEY:
+			case OrderPayAccess::NOT_OWNER:
+				wp_send_json( array( 'result' => 'failure', 'message' => __( 'Ordern kan inte betalas.', 'repejo-woocommerce' ) ), 403 );
+				break;
+			case OrderPayAccess::LOG_IN:
+				wp_send_json( array( 'result' => 'failure', 'message' => __( 'Logga in för att betala ordern.', 'repejo-woocommerce' ) ), 403 );
+				break;
+			case OrderPayAccess::ALLOWED:
+				break;
+		}
+		if ( ! $order->needs_payment() ) {
+			wp_send_json( array( 'result' => 'failure', 'message' => __( 'Ordern kan inte betalas.', 'repejo-woocommerce' ) ), 400 );
 		}
 
 		$gateways = WC()->payment_gateways()->payment_gateways();
