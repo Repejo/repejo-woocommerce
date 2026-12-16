@@ -42,7 +42,15 @@
 		if (!el) return;
 		if (details) {
 			el.setAttribute('company', '');
-			el.invoiceDetails = details;
+			el.invoiceDetails = {
+				reference: details.invoice_reference,
+				email: details.invoice_email,
+				address: {
+					street: details.invoice_address.street,
+					zip: details.invoice_address.zip,
+					city: details.invoice_address.city,
+				},
+			};
 		} else {
 			el.removeAttribute('company');
 			el.invoiceDetails = null;
