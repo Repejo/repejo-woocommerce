@@ -26,7 +26,7 @@ final class Element {
 		printf(
 			'<repejo-payment checkout="%s" host="%s" amount="%s" currency="%s" locale="%s"></repejo-payment>',
 			esc_attr( Settings::get( 'short_code' ) ),
-			esc_attr( Settings::host() ),
+			esc_attr( Settings::base_url() ),
 			esc_attr( Money::format( Money::to_minor( $total ) ) ),
 			esc_attr( $currency ),
 			esc_attr( self::locale() )

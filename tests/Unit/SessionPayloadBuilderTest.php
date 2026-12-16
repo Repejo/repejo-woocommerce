@@ -63,7 +63,7 @@ final class SessionPayloadBuilderTest extends TestCase {
 
 		$this->assertSame( 'chk_123', $payload['checkout_id'] );
 		$this->assertSame( 'subscription', $payload['request_type'] );
-		$this->assertSame( array( 'amount' => '365.00', 'currency' => 'SEK' ), $payload['subscription'] );
+		$this->assertSame( array( 'amount' => 365, 'currency' => 'SEK' ), $payload['subscription'] );
 		$this->assertSame( 'https://shop.test/kassan/order-received/42/?key=wc_order_abc123', $payload['success_url'] );
 		$this->assertSame( 'https://shop.test/kassan/order-pay/42/', $payload['cancel_url'] );
 		$this->assertSame( array( 'wc_order_id' => '42', 'wc_order_key' => 'wc_order_abc123' ), $payload['metadata'] );
@@ -148,13 +148,11 @@ final class SessionPayloadBuilderTest extends TestCase {
 				'first_name'   => 'Anna',
 				'last_name'    => 'Andersson',
 				'email'        => 'anna@example.com',
-				'phone_number' => '+46701234567',
-				'address'      => array(
-					'street'  => 'Storgatan 1 lgh 1101',
-					'zip'     => '11122',
-					'city'    => 'Stockholm',
-					'country' => 'SE',
-				),
+				'phone_number'    => '+46701234567',
+				'address_street'  => 'Storgatan 1 lgh 1101',
+				'address_zip'     => '11122',
+				'address_city'    => 'Stockholm',
+				'address_country' => 'SE',
 			),
 			$payer
 		);
@@ -182,7 +180,15 @@ final class SessionPayloadBuilderTest extends TestCase {
 		$this->assertSame( '556016-0680', $payer['organisation_number'] );
 		$this->assertSame( 'anna@example.com', $payer['invoice_email'] );
 		$this->assertSame( 'Anna Andersson', $payer['invoice_reference'] );
-		$this->assertSame( $payer['address'], $payer['invoice_address'] );
+		$this->assertSame(
+			array(
+				'street'  => 'Storgatan 1 lgh 1101',
+				'zip'     => '11122',
+				'city'    => 'Stockholm',
+				'country' => 'SE',
+			),
+			$payer['invoice_address']
+		);
 	}
 
 	public function test_a_private_buyer_has_no_company_fields(): void {

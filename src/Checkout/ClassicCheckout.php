@@ -27,7 +27,7 @@ final class ClassicCheckout {
 		add_action( 'woocommerce_review_order_after_payment', array( $this, 'render_element' ) );
 		add_filter( 'woocommerce_update_order_review_fragments', array( $this, 'amount_fragment' ) );
 		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue' ) );
-		add_filter( 'script_loader_tag', array( $this, 'module_tag' ), 10, 2 );
+		add_filter( 'script_loader_tag', array( $this, 'element_tag' ), 10, 2 );
 		add_action( 'wc_ajax_' . self::PAY_ORDER_AJAX, array( $this, 'pay_order' ) );
 	}
 
@@ -70,7 +70,7 @@ final class ClassicCheckout {
 			return;
 		}
 
-		wp_enqueue_script( self::ELEMENT_HANDLE, Settings::base_url() . '/assets/checkout.js', array(), null, false ); // phpcs:ignore WordPress.WP.EnqueuedResourceParameters.MissingVersion
+		wp_enqueue_script( self::ELEMENT_HANDLE, Settings::base_url() . '/assets/checkout.js', array(), null, array( 'strategy' => 'defer', 'in_footer' => false ) ); // phpcs:ignore WordPress.WP.EnqueuedResourceParameters.MissingVersion
 		wp_enqueue_style( 'repejo-wc', REPEJO_WC_URL . 'assets/css/checkout.css', array(), REPEJO_WC_VERSION );
 		wp_enqueue_script( 'repejo-wc-element', REPEJO_WC_URL . 'assets/js/element.js', array(), REPEJO_WC_VERSION, true );
 		wp_enqueue_script(
@@ -127,15 +127,19 @@ final class ClassicCheckout {
 	}
 
 	/**
+	 * Repejo's checkout.js is a classic script: it reads its own
+	 * data-host through document.currentScript, which a module script lacks,
+	 * and Repejo serves it without CORS headers, which a module script needs.
+	 *
 	 * @param string $tag    Script tag.
 	 * @param string $handle Script handle.
 	 */
-	public function module_tag( $tag, $handle ): string {
+	public function element_tag( $tag, $handle ): string {
 		if ( self::ELEMENT_HANDLE !== $handle ) {
 			return (string) $tag;
 		}
 
-		return (string) preg_replace( '/<script\b(?![^>]*\btype=)/', '<script type="module"', (string) $tag, 1 );
+		return (string) preg_replace( '/<script\b/', '<script data-host="' . esc_attr( Settings::base_url() ) . '"', (string) $tag, 1 );
 	}
 
 	/**

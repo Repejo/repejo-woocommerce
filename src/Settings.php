@@ -54,10 +54,22 @@ final class Settings {
 		return (string) apply_filters( 'repejo_wc_host', Client::HOSTS[ $environment ], $environment );
 	}
 
+	/**
+	 * The Repejo URL the buyer's browser loads the element from.
+	 */
 	public static function base_url(): string {
 		$host = self::host();
 
 		return ( 0 === strpos( $host, 'localhost' ) ? 'http://' : 'https://' ) . $host;
+	}
+
+	/**
+	 * The Repejo URL the shop's server calls the API on. The same as
+	 * base_url() unless filtered, e.g. for a site in Docker that reaches a
+	 * local Repejo server through host.docker.internal.
+	 */
+	public static function api_base_url(): string {
+		return (string) apply_filters( 'repejo_wc_api_base_url', self::base_url() );
 	}
 
 	/**
@@ -84,7 +96,7 @@ final class Settings {
 	}
 
 	public static function client(): Client {
-		return new Client( new WpTransport(), self::base_url(), self::get( 'api_token' ) );
+		return new Client( new WpTransport(), self::api_base_url(), self::get( 'api_token' ) );
 	}
 
 	public static function webhook_url(): string {

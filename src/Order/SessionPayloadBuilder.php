@@ -41,7 +41,7 @@ final class SessionPayloadBuilder {
 			'checkout_id'        => $checkout_id,
 			'request_type'       => 'subscription',
 			'subscription'       => array(
-				'amount'   => Money::format( $order->total_minor ),
+				'amount'   => Money::to_number( $order->total_minor ),
 				'currency' => $order->currency,
 			),
 			'success_url'        => $success_url,
@@ -136,7 +136,10 @@ final class SessionPayloadBuilder {
 		if ( '' !== $b['phone'] ) {
 			$payer['phone_number'] = $b['phone'];
 		}
-		$payer['address'] = $address;
+		$payer['address_street']  = $address['street'];
+		$payer['address_zip']     = $address['zip'];
+		$payer['address_city']    = $address['city'];
+		$payer['address_country'] = $address['country'];
 
 		if ( $order->is_company ) {
 			$payer['payer_type']          = 'company';

@@ -31,6 +31,16 @@ final class Money {
 	}
 
 	/**
+	 * The amount as a JSON number in major units, as the API's
+	 * subscription.amount takes it: 365 or 290.5.
+	 *
+	 * @return int|float
+	 */
+	public static function to_number( int $minor ) {
+		return 0 === $minor % 100 ? intdiv( $minor, 100 ) : $minor / 100;
+	}
+
+	/**
 	 * Parses a decimal string from the API ("365.00", "365.5", "365") into
 	 * minor units, or null when the value is not a decimal number.
 	 *

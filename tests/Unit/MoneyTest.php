@@ -15,6 +15,11 @@ final class MoneyTest extends TestCase {
 		$this->assertSame( 3650, Money::to_minor( '36.5' ) );
 	}
 
+	public function test_minor_units_as_a_json_number_for_the_session_amount(): void {
+		$this->assertSame( 365, Money::to_number( 36500 ) );
+		$this->assertSame( 290.5, Money::to_number( 29050 ) );
+	}
+
 	public function test_formats_minor_units_as_api_decimal(): void {
 		$this->assertSame( '365.00', Money::format( 36500 ) );
 		$this->assertSame( '0.05', Money::format( 5 ) );
