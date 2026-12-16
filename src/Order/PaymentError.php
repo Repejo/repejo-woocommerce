@@ -14,4 +14,16 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 final class PaymentError extends \RuntimeException {
+
+	/** @var string The checkout field the message belongs to, empty if none. */
+	private $field;
+
+	public function __construct( string $message, string $field = '' ) {
+		parent::__construct( $message );
+		$this->field = $field;
+	}
+
+	public function field(): string {
+		return $this->field;
+	}
 }

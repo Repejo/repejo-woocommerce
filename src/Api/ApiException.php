@@ -22,10 +22,18 @@ final class ApiException extends \RuntimeException {
 	/** @var string The API's error code, e.g. "order_total_mismatch". */
 	private $error_code;
 
-	public function __construct( int $status, string $error_code, string $detail = '' ) {
-		parent::__construct( trim( sprintf( 'Repejo API %d %s %s', $status, $error_code, $detail ) ) );
+	/** @var string The request field the error names, e.g. "order.lines.1.tax". */
+	private $field;
+
+	public function __construct( int $status, string $error_code, string $detail = '', string $field = '' ) {
+		parent::__construct( trim( sprintf( 'Repejo API %d %s %s', $status, $error_code, '' === $field ? $detail : trim( $detail . ' field ' . $field ) ) ) );
 		$this->status     = $status;
 		$this->error_code = $error_code;
+		$this->field      = $field;
+	}
+
+	public function field(): string {
+		return $this->field;
 	}
 
 	public function status(): int {

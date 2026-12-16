@@ -226,7 +226,7 @@ final class Gateway extends \WC_Payment_Gateway {
 		try {
 			$pay = PaymentSessions::from_settings()->start( $order );
 		} catch ( PaymentError $e ) {
-			wc_add_notice( $e->getMessage(), 'error' );
+			wc_add_notice( $e->getMessage(), 'error', '' === $e->field() ? array() : array( 'id' => $e->field() ) );
 			return array( 'result' => 'failure' );
 		}
 

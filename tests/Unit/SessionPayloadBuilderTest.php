@@ -297,4 +297,20 @@ final class SessionPayloadBuilderTest extends TestCase {
 		);
 		$this->assertSame( 27000, self::line_sum( $payload ) );
 	}
+
+	public function test_names_longer_than_255_characters_are_cut(): void {
+		$long  = str_repeat( 'å', 300 );
+		$order = $this->order(
+			array(
+				'lines'    => array( array( 'type' => 'product', 'name' => $long, 'sku' => 'A', 'quantity' => 1, 'subtotal_minor' => 5000, 'total_minor' => 5000 ) ),
+				'shipping' => array( array( 'name' => $long, 'total_minor' => 0 ) ),
+				'total'    => 5000,
+			)
+		);
+
+		$payload = $this->build( $order );
+
+		$this->assertSame( str_repeat( 'å', 255 ), $payload['order']['lines'][0]['name'] );
+		$this->assertSame( str_repeat( 'å', 255 ), $payload['order']['shipping']['name'] );
+	}
 }

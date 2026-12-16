@@ -67,8 +67,16 @@ final class PaymentSessions {
 		try {
 			$session = $this->client->create_session( $payload, AttemptKey::key( $order->get_order_key(), $attempt ) );
 		} catch ( ApiException $e ) {
-			Log::error( sprintf( 'Order %d: creating a payment session failed: %s', $order->get_id(), $e->getMessage() ) );
-			throw new PaymentError( self::buyer_message( $e ) );
+			$buyer = BuyerMessage::for_error( $e->error_code() );
+			Log::error(
+				sprintf(
+					'Order %d: creating a payment session failed: %s%s',
+					$order->get_id(),
+					$e->getMessage(),
+					$buyer['shop_error'] ? '. The plugin sent an order Repejo does not accept; check the order lines and the plugin version.' : ''
+				)
+			);
+			throw new PaymentError( $buyer['message'], $buyer['field'] );
 		}
 
 		$ids   = Meta::session_ids( $order );
@@ -176,13 +184,5 @@ final class PaymentSessions {
 		}
 
 		return false;
-	}
-
-	private static function buyer_message( ApiException $e ): string {
-		if ( 'order_total_mismatch' === $e->error_code() ) {
-			return __( 'Beloppet kunde inte stämmas av. Ladda om sidan och försök igen.', 'repejo-woocommerce' );
-		}
-
-		return __( 'Betalningen kunde inte startas. Försök igen om en stund.', 'repejo-woocommerce' );
 	}
 }

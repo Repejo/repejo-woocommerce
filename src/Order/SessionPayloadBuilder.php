@@ -123,7 +123,7 @@ final class SessionPayloadBuilder {
 		return array_merge(
 			array(
 				'type' => $type,
-				'name' => $line['name'],
+				'name' => self::text( $line['name'] ),
 			),
 			$sku,
 			array(
@@ -159,9 +159,16 @@ final class SessionPayloadBuilder {
 		);
 
 		return array(
-			'name'   => implode( ', ', $names ),
+			'name'   => self::text( implode( ', ', $names ) ),
 			'amount' => Money::format( $total ),
 		);
+	}
+
+	/**
+	 * Repejo takes 1 to 255 characters for a line or shipping name.
+	 */
+	private static function text( string $text ): string {
+		return mb_substr( trim( $text ), 0, 255 );
 	}
 
 	/**

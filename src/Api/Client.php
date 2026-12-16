@@ -104,11 +104,15 @@ final class Client {
 			return is_array( $decoded ) ? $decoded : array();
 		}
 
-		$code = 'http_error';
+		$code  = 'http_error';
+		$field = '';
 		if ( is_array( $decoded ) && isset( $decoded['error'] ) && is_string( $decoded['error'] ) ) {
 			$code = $decoded['error'];
 		}
+		if ( is_array( $decoded ) && isset( $decoded['field'] ) && is_string( $decoded['field'] ) ) {
+			$field = $decoded['field'];
+		}
 
-		throw new ApiException( $status, $code );
+		throw new ApiException( $status, $code, '', $field );
 	}
 }
