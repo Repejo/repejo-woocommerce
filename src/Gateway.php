@@ -64,7 +64,7 @@ final class Gateway extends \WC_Payment_Gateway {
 				'type'        => 'title',
 				'description' => sprintf(
 					/* translators: %s: webhook URL */
-					__( 'Lägg in den här adressen som webhook i Repejo (Inställningar → Webhooks) med händelserna payment_session.succeeded, payment_session.awaiting_payment, payment_session.expired, payment_session.cancelled och receivable.updated: %s', 'repejo-woocommerce' ),
+					__( 'Lägg in den här adressen som webhook i Repejo (Inställningar → Webhooks) med händelserna payment_session.succeeded, payment_session.awaiting_payment, payment_session.expired, payment_session.cancelled, receivable.updated och receivable.deleted: %s', 'repejo-woocommerce' ),
 					'<code>' . esc_html( Settings::webhook_url() ) . '</code>'
 				),
 			),

@@ -62,7 +62,8 @@ Repejo meddelar butiken när en betalning är klar. Lägg in webhooken i Repejo:
    står också på inställningssidan i WooCommerce.
 3. Välj händelserna `payment_session.succeeded`,
    `payment_session.awaiting_payment`, `payment_session.expired`,
-   `payment_session.cancelled` och `receivable.updated`.
+   `payment_session.cancelled`, `receivable.updated` och
+   `receivable.deleted`.
 4. Klicka **Skapa**, sedan **Visa** vid **Secret**, och klistra in hemligheten
    i fältet **Webhook-hemlighet** i WooCommerce.
 
@@ -73,6 +74,7 @@ Webhooken gör så här med ordern:
 | Betalningen lyckades | Betald (Behandlas). Kommer betalningen efter att ordern avbrutits, blir ordern betald igen och lagret räknas ned på nytt. |
 | Faktura skapad | Väntar (on-hold) tills fakturan är betald. |
 | Fakturan betald | Betald. |
+| Fakturan borttagen i Repejo | Avbruten, med en anteckning, om ordern väntar på betalning. Lagret räknas upp igen. |
 | Betalningen krediterad i Repejo | Återbetald, med en anteckning. Pengarna betalas tillbaka i Repejo, inte i WooCommerce. |
 | Betalsessionen gick ut eller avbröts | Avbruten, om ordern fortfarande väntar på betalning. |
 

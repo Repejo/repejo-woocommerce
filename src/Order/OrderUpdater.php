@@ -55,7 +55,7 @@ final class OrderUpdater {
 				break;
 			case Decision::CANCEL:
 				$fresh = wc_get_order( $order->get_id() );
-				if ( $fresh instanceof \WC_Order && ! $fresh->is_paid() && in_array( $fresh->get_status(), array( 'pending', 'failed' ), true ) ) {
+				if ( $fresh instanceof \WC_Order && ! $fresh->is_paid() && in_array( $fresh->get_status(), $decision->cancel_from, true ) ) {
 					$order->update_status( 'cancelled', $decision->message );
 				}
 				break;

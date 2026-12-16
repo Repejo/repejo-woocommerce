@@ -161,7 +161,7 @@ msgstr ""
 #. translators: %s: webhook URL
 #: src/Gateway.php:67
 #, php-format
-msgid "Lägg in den här adressen som webhook i Repejo (Inställningar → Webhooks) med händelserna payment_session.succeeded, payment_session.awaiting_payment, payment_session.expired, payment_session.cancelled och receivable.updated: %s"
+msgid "Lägg in den här adressen som webhook i Repejo (Inställningar → Webhooks) med händelserna payment_session.succeeded, payment_session.awaiting_payment, payment_session.expired, payment_session.cancelled, receivable.updated och receivable.deleted: %s"
 msgstr ""
 
 #: src/Gateway.php:72

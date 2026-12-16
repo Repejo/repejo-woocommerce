@@ -39,6 +39,9 @@ final class Decision {
 	/** @var string */
 	public $payment_method;
 
+	/** @var string[] The order statuses a CANCEL applies to. */
+	public $cancel_from = array();
+
 	/** @var string The session that paid, or that paid a second time. */
 	public $session_id = '';
 
@@ -88,8 +91,14 @@ final class Decision {
 		return new self( self::ON_HOLD, $note, '', $receivable_id );
 	}
 
-	public static function cancel( string $note ): self {
-		return new self( self::CANCEL, $note );
+	/**
+	 * @param string[] $from The order statuses the cancel applies to when it is applied.
+	 */
+	public static function cancel( string $note, array $from = array( 'pending', 'failed' ) ): self {
+		$decision              = new self( self::CANCEL, $note );
+		$decision->cancel_from = $from;
+
+		return $decision;
 	}
 
 	public static function refunded( string $note ): self {

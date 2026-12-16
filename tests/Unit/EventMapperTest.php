@@ -264,6 +264,33 @@ final class EventMapperTest extends TestCase {
 		$this->assertSame( Decision::IGNORE, $decision->action );
 	}
 
+	public function test_a_deleted_invoice_cancels_its_on_hold_order(): void {
+		$order    = $this->order( 'on-hold', array( 'receivable_id' => 'rec_1' ) );
+		$decision = EventMapper::decide( 'receivable.deleted', array( 'id' => 'rec_1', 'status' => 'pending' ), $order );
+
+		$this->assertSame( Decision::CANCEL, $decision->action );
+		$this->assertSame( array( 'on-hold', 'pending', 'failed' ), $decision->cancel_from );
+		$this->assertStringContainsString( 'rec_1', $decision->message );
+		$this->assertStringContainsString( 'togs bort i Repejo', $decision->message );
+	}
+
+	public function test_a_deleted_receivable_of_another_order_is_ignored(): void {
+		$this->assertSame( Decision::IGNORE, EventMapper::decide( 'receivable.deleted', array( 'id' => 'rec_2' ), $this->order( 'on-hold', array( 'receivable_id' => 'rec_1' ) ) )->action );
+		$this->assertSame( Decision::IGNORE, EventMapper::decide( 'receivable.deleted', array( 'id' => 'rec_2' ), $this->order( 'on-hold' ) )->action );
+		$this->assertSame( Decision::IGNORE, EventMapper::decide( 'receivable.deleted', array(), $this->order( 'on-hold' ) )->action );
+	}
+
+	public function test_a_deleted_receivable_of_a_paid_or_cancelled_order_is_ignored(): void {
+		$this->assertSame( Decision::IGNORE, EventMapper::decide( 'receivable.deleted', array( 'id' => 'rec_1' ), $this->order( 'processing', array( 'receivable_id' => 'rec_1' ) ) )->action );
+		$this->assertSame( Decision::IGNORE, EventMapper::decide( 'receivable.deleted', array( 'id' => 'rec_1' ), $this->order( 'cancelled', array( 'receivable_id' => 'rec_1' ) ) )->action );
+	}
+
+	public function test_an_ended_session_cancels_only_an_order_awaiting_payment(): void {
+		$decision = EventMapper::decide( 'payment_session.expired', $this->succeeded( array( 'status' => 'expired' ) ), $this->order() );
+
+		$this->assertSame( array( 'pending', 'failed' ), $decision->cancel_from );
+	}
+
 	public function test_an_unknown_event_is_ignored(): void {
 		$decision = EventMapper::decide( 'payer.created', array( 'id' => 'pay_1' ), $this->order() );
 

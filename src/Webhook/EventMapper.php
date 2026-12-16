@@ -32,6 +32,8 @@ final class EventMapper {
 				return self::ended( $event_type, $data, $order );
 			case 'receivable.updated':
 				return self::receivable_updated( $data, $order );
+			case 'receivable.deleted':
+				return self::receivable_deleted( $data, $order );
 			default:
 				return Decision::ignore( 'unhandled event type' );
 		}
@@ -172,6 +174,26 @@ final class EventMapper {
 			self::string( $data, 'external_transaction_id' ),
 			$receivable_id,
 			$method
+		);
+	}
+
+	/**
+	 * Staff deleted the invoice order in Repejo: the order will never be paid.
+	 *
+	 * @param array<string, mixed> $data
+	 */
+	private static function receivable_deleted( array $data, OrderState $order ): Decision {
+		$receivable_id = self::string( $data, 'id' );
+		if ( '' === $receivable_id || $receivable_id !== $order->receivable_id ) {
+			return Decision::ignore( 'receivable not linked to this order' );
+		}
+		if ( $order->paid || ! in_array( $order->status, array( 'on-hold', 'pending', 'failed' ), true ) ) {
+			return Decision::ignore( 'order is not awaiting payment' );
+		}
+
+		return Decision::cancel(
+			sprintf( 'Fakturan (%s) togs bort i Repejo. Ordern avbröts.', $receivable_id ),
+			array( 'on-hold', 'pending', 'failed' )
 		);
 	}
 
