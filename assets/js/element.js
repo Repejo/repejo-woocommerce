@@ -1,0 +1,104 @@
+/**
+ * The only file that knows the <repejo-payment> element's interface. Adapt
+ * this file when the element changes; checkout.js talks to it through
+ * window.RepejoElement.
+ */
+(function () {
+	'use strict';
+
+	var TAG = 'repejo-payment';
+	var LOAD_TIMEOUT_MS = 15000;
+
+	function find() {
+		return document.querySelector(TAG);
+	}
+
+	function whenDefined() {
+		if (!window.customElements) {
+			return Promise.reject({ reason: 'not_loaded' });
+		}
+		return Promise.race([
+			window.customElements.whenDefined(TAG),
+			new Promise(function (_resolve, reject) {
+				setTimeout(function () {
+					reject({ reason: 'not_loaded' });
+				}, LOAD_TIMEOUT_MS);
+			}),
+		]).then(find);
+	}
+
+	function setAmount(el, amount, currency) {
+		if (!el) return;
+		if (amount && el.getAttribute('amount') !== amount) el.setAttribute('amount', amount);
+		if (currency && el.getAttribute('currency') !== currency) el.setAttribute('currency', currency);
+	}
+
+	/**
+	 * details: null for a private buyer, else { company_name,
+	 * organisation_number, invoice_email, invoice_reference, invoice_address:
+	 * { street, zip, city, country } }.
+	 */
+	function setCompany(el, details) {
+		if (!el) return;
+		if (details) {
+			el.setAttribute('company', '');
+			el.invoiceDetails = details;
+		} else {
+			el.removeAttribute('company');
+			el.invoiceDetails = null;
+		}
+	}
+
+	/** Resolves { ok: boolean, message?: string }. */
+	function validate() {
+		return whenDefined().then(function (el) {
+			return el.validate();
+		});
+	}
+
+	/**
+	 * session: { sessionToken, shortCode, returnUrl }. Resolves { status,
+	 * paymentMethod }; rejects { reason, message }.
+	 */
+	function pay(session) {
+		return whenDefined().then(function (el) {
+			return el.pay({
+				sessionToken: session.sessionToken,
+				shortCode: session.shortCode,
+				returnUrl: session.returnUrl,
+			});
+		});
+	}
+
+	function isPaid(result) {
+		return !!result && ['succeeded', 'processing', 'awaiting_payment'].indexOf(result.status) !== -1;
+	}
+
+	/** fn: () => Promise<{ sessionToken, shortCode, returnUrl }>. */
+	function onBeforeWalletPay(fn) {
+		whenDefined().then(function (el) {
+			el.onBeforeWalletPay = function () {
+				return fn().then(function (session) {
+					return { sessionToken: session.sessionToken, returnUrl: session.returnUrl };
+				});
+			};
+		}, function () {});
+	}
+
+	function on(name, handler) {
+		document.addEventListener('repejo:' + name, function (event) {
+			handler(event.detail || {}, event);
+		});
+	}
+
+	window.RepejoElement = {
+		find: find,
+		setAmount: setAmount,
+		setCompany: setCompany,
+		validate: validate,
+		pay: pay,
+		isPaid: isPaid,
+		onBeforeWalletPay: onBeforeWalletPay,
+		on: on,
+	};
+})();

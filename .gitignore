@@ -14,3 +14,8 @@ composer.lock
 
 # Local environment overrides (keep real secrets out of the repo)
 .env
+
+# Tests and local verification
+.phpunit.result.cache
+/shots/
+/.playwright-cli/

@@ -1,0 +1,19 @@
+.repejo-home {
+	position: absolute;
+	z-index: 2;
+	box-sizing: border-box;
+}
+
+.repejo-home--hidden {
+	left: -10000px;
+	top: 0;
+	width: 400px;
+}
+
+.repejo-slot {
+	display: block;
+}
+
+form.checkout:not(.repejo-is-company) .repejo-company-field {
+	display: none;
+}

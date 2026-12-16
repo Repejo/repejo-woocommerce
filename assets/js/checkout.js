@@ -1,0 +1,313 @@
+/**
+ * Classic checkout and order-pay page integration of <repejo-payment>.
+ *
+ * The checkout handlers are bound when this script runs, not on jQuery ready:
+ * with deferred scripts (WP Rocket) WooCommerce may already have fired its
+ * first update_checkout by then.
+ */
+(function ($) {
+	'use strict';
+
+	var params = window.repejoWc;
+	var R = window.RepejoElement;
+	if (!params || !R || !$) return;
+
+	var GATEWAY = params.gateway;
+	var PAY_HASH = '#repejo-pay';
+	var $body = $(document.body);
+	var returnUrl = null;
+
+	function selected() {
+		return $('input[name="payment_method"]:checked').val() === GATEWAY;
+	}
+
+	function escapeHtml(text) {
+		return $('<div>').text(String(text)).html();
+	}
+
+	function clearHash() {
+		if (window.location.hash === PAY_HASH && window.history.replaceState) {
+			window.history.replaceState(null, '', window.location.pathname + window.location.search);
+		}
+	}
+
+	function showErrorHtml($form, html) {
+		$('.woocommerce-NoticeGroup-checkout, .woocommerce-error, .woocommerce-message, .is-error, .is-success').remove();
+		$form.prepend('<div class="woocommerce-NoticeGroup woocommerce-NoticeGroup-checkout">' + html + '</div>');
+		var $notices = $('.woocommerce-NoticeGroup-checkout');
+		if ($.scroll_to_notices) {
+			$.scroll_to_notices($notices);
+		}
+		$body.trigger('checkout_error', [html]);
+	}
+
+	function showError($form, message) {
+		showErrorHtml($form, '<ul class="woocommerce-error" role="alert"><li>' + escapeHtml(message) + '</li></ul>');
+	}
+
+	function unblock($form) {
+		$form.removeClass('processing');
+		if ($form.unblock) $form.unblock();
+	}
+
+	function block($form) {
+		if (!$form.block) return;
+		$form.block({ message: null, overlayCSS: { background: '#fff', opacity: 0.6 } });
+	}
+
+	function isSilentRejection(error) {
+		var reason = error && error.reason;
+		return reason === 'cancelled' || reason === 'canceled' || reason === 'aborted';
+	}
+
+	function failPayment($form, error) {
+		returnUrl = null;
+		clearHash();
+		unblock($form);
+		if (isSilentRejection(error)) return;
+		showError($form, (error && error.message) || params.i18n.payFailed);
+	}
+
+	function startPay($form, session) {
+		returnUrl = session.returnUrl;
+		R.pay(session).then(
+			function (result) {
+				if (R.isPaid(result)) {
+					window.location.href = session.returnUrl;
+				} else {
+					failPayment($form, null);
+				}
+			},
+			function (error) {
+				failPayment($form, error && error.reason === 'not_loaded' ? { message: params.i18n.notLoaded } : error);
+			}
+		);
+	}
+
+	R.on('completed', function () {
+		if (returnUrl) window.location.href = returnUrl;
+	});
+
+	function fieldValue(id) {
+		return $.trim($('#' + id).val() || '');
+	}
+
+	function companyDetails() {
+		if (!$('#repejo_is_company').is(':checked')) return null;
+		return {
+			company_name: fieldValue('billing_company'),
+			organisation_number: fieldValue('repejo_organisation_number'),
+			invoice_email: fieldValue('billing_email'),
+			invoice_reference: $.trim(fieldValue('billing_first_name') + ' ' + fieldValue('billing_last_name')),
+			invoice_address: {
+				street: $.trim(fieldValue('billing_address_1') + ' ' + fieldValue('billing_address_2')),
+				zip: fieldValue('billing_postcode'),
+				city: fieldValue('billing_city'),
+				country: fieldValue('billing_country'),
+			},
+		};
+	}
+
+	function initCheckout() {
+		var $form = $('form.checkout');
+		var validated = false;
+		var frame = null;
+
+		function place() {
+			frame = null;
+			var home = document.getElementById('repejo-home');
+			var review = document.getElementById('order_review');
+			var slot = document.getElementById('repejo-slot');
+			if (!home || !review) return;
+
+			if (window.getComputedStyle(review).position === 'static') {
+				review.style.position = 'relative';
+			}
+
+			if (!slot || !selected() || slot.offsetParent === null) {
+				home.classList.add('repejo-home--hidden');
+				home.style.left = '';
+				home.style.top = '';
+				home.style.width = '';
+				return;
+			}
+
+			var base = review.getBoundingClientRect();
+			var rect = slot.getBoundingClientRect();
+			home.classList.remove('repejo-home--hidden');
+			home.style.left = rect.left - base.left - review.clientLeft + 'px';
+			home.style.top = rect.top - base.top - review.clientTop + 'px';
+			home.style.width = rect.width + 'px';
+
+			var height = home.offsetHeight + 'px';
+			if (slot.style.height !== height) slot.style.height = height;
+		}
+
+		function schedule() {
+			if (frame === null) frame = window.requestAnimationFrame(place);
+		}
+
+		function syncAmount() {
+			var carrier = document.getElementById('repejo-amount');
+			if (carrier) R.setAmount(R.find(), carrier.getAttribute('data-amount'), carrier.getAttribute('data-currency'));
+		}
+
+		function syncCompany() {
+			var details = companyDetails();
+			$form.toggleClass('repejo-is-company', !!details);
+			R.setCompany(R.find(), details);
+			schedule();
+		}
+
+		$body.on('updated_checkout', function () {
+			syncAmount();
+			syncCompany();
+			schedule();
+		});
+		$body.on('payment_method_selected init_checkout update_checkout', schedule);
+		$body.on('change', 'input[name="payment_method"]', function () {
+			schedule();
+			window.setTimeout(schedule, 400);
+		});
+		$body.on('change input', '#repejo_is_company, .woocommerce-billing-fields :input', syncCompany);
+		$(window).on('resize', schedule);
+
+		if (window.ResizeObserver) {
+			var observer = new window.ResizeObserver(schedule);
+			['repejo-home', 'order_review'].forEach(function (id) {
+				var el = document.getElementById(id);
+				if (el) observer.observe(el);
+			});
+		}
+
+		$form.on('checkout_place_order_' + GATEWAY, function () {
+			if (validated) {
+				validated = false;
+				return true;
+			}
+			R.validate().then(
+				function (result) {
+					if (result && result.ok) {
+						validated = true;
+						$form.trigger('submit');
+					} else {
+						showError($form, (result && result.message) || params.i18n.incomplete);
+					}
+				},
+				function () {
+					showError($form, params.i18n.notLoaded);
+				}
+			);
+			return false;
+		});
+
+		$form.on('checkout_place_order_success', function (_event, result) {
+			if (!result || !result.repejo) return true;
+			startPay($form, result.repejo);
+			return true;
+		});
+
+		R.onBeforeWalletPay(function () {
+			return new Promise(function (resolve, reject) {
+				$form.addClass('processing');
+				block($form);
+				$.ajax({
+					type: 'POST',
+					url: window.wc_checkout_params.checkout_url,
+					data: $form.serialize(),
+					dataType: 'json',
+				})
+					.done(function (result) {
+						if (result && result.result === 'success' && result.repejo) {
+							returnUrl = result.repejo.returnUrl;
+							resolve(result.repejo);
+							return;
+						}
+						if (result && result.result === 'success' && result.redirect) {
+							window.location.href = result.redirect;
+							reject({ reason: 'already_paid' });
+							return;
+						}
+						unblock($form);
+						if (result && result.messages) {
+							showErrorHtml($form, result.messages);
+						} else {
+							showError($form, params.i18n.payFailed);
+						}
+						reject({ reason: 'checkout_invalid' });
+					})
+					.fail(function () {
+						unblock($form);
+						showError($form, params.i18n.payFailed);
+						reject({ reason: 'checkout_failed' });
+					});
+			});
+		});
+
+		R.on('failed', function (detail) {
+			if (returnUrl) failPayment($form, detail);
+		});
+
+		syncAmount();
+		syncCompany();
+		schedule();
+	}
+
+	function initOrderPay() {
+		var $form = $('#order_review');
+		var busy = false;
+
+		R.setCompany(R.find(), params.company || null);
+
+		$form.on('submit', function (event) {
+			if (!selected()) return true;
+			event.preventDefault();
+			if (busy) return false;
+			busy = true;
+			block($form);
+
+			R.validate()
+				.then(function (result) {
+					if (!result || !result.ok) {
+						throw { message: (result && result.message) || params.i18n.incomplete };
+					}
+					return $.ajax({
+						type: 'POST',
+						url: params.ajaxUrl,
+						data: { nonce: params.nonce, order_id: params.orderId, key: params.key },
+						dataType: 'json',
+					}).then(null, function (xhr) {
+						throw { message: (xhr.responseJSON && xhr.responseJSON.message) || params.i18n.payFailed };
+					});
+				})
+				.then(function (response) {
+					if (response.redirect) {
+						window.location.href = response.redirect;
+						return;
+					}
+					startPay($form, response.repejo);
+				})
+				.then(null, function (error) {
+					failPayment($form, error && error.reason === 'not_loaded' ? { message: params.i18n.notLoaded } : error);
+				})
+				.then(function () {
+					busy = false;
+				});
+			return false;
+		});
+	}
+
+	function init() {
+		if (params.mode === 'order_pay') {
+			initOrderPay();
+		} else {
+			initCheckout();
+		}
+	}
+
+	if (document.querySelector('form.checkout, #order_review')) {
+		init();
+	} else {
+		document.addEventListener('DOMContentLoaded', init);
+	}
+})(window.jQuery);

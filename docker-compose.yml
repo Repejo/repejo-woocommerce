@@ -40,6 +40,7 @@ services:
     volumes:
       - wp_data:/var/www/html
       - ./:/var/www/html/wp-content/plugins/repejo-woocommerce
+      - ./dev/mu-plugins:/var/www/html/wp-content/mu-plugins:ro
 
   # One-shot provisioner. Run it after `up`; it exits when done.
   setup:

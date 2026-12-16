@@ -1,0 +1,96 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Repejo\WooCommerce\Tests\Unit;
+
+use PHPUnit\Framework\TestCase;
+use Repejo\WooCommerce\Api\ApiException;
+use Repejo\WooCommerce\Api\Client;
+use Repejo\WooCommerce\Api\Transport;
+
+final class ClientTest extends TestCase {
+
+	/**
+	 * @param array{status: int, body: string} $response
+	 */
+	private function transport( array $response ): Transport {
+		return new class( $response ) implements Transport {
+			/** @var array{status: int, body: string} */
+			private $response;
+
+			/** @var array<int, array<string, mixed>> */
+			public $requests = array();
+
+			public function __construct( array $response ) {
+				$this->response = $response;
+			}
+
+			public function request( string $method, string $url, array $headers, ?string $body ): array {
+				$this->requests[] = compact( 'method', 'url', 'headers', 'body' );
+				return $this->response;
+			}
+		};
+	}
+
+	public function test_create_session_posts_json_with_token_and_idempotency_key(): void {
+		$transport = $this->transport(
+			array(
+				'status' => 201,
+				'body'   => '{"id":"pls_1","session_token":"tok","short_code":"AbC12","payment_url":"https://test.repejo.se/s/AbC12"}',
+			)
+		);
+		$client    = new Client( $transport, 'https://test.repejo.se/', 'secret-token' );
+
+		$session = $client->create_session( array( 'checkout_id' => 'chk_1', 'metadata' => array( 'wc_order_id' => '42' ) ), 'wc_order_abc-1' );
+
+		$this->assertSame( array( 'id' => 'pls_1', 'session_token' => 'tok', 'short_code' => 'AbC12', 'payment_url' => 'https://test.repejo.se/s/AbC12' ), $session );
+		$request = $transport->requests[0];
+		$this->assertSame( 'POST', $request['method'] );
+		$this->assertSame( 'https://test.repejo.se/api/v1/payment_session', $request['url'] );
+		$this->assertSame( 'Bearer secret-token', $request['headers']['Authorization'] );
+		$this->assertSame( 'wc_order_abc-1', $request['headers']['Idempotency-Key'] );
+		$this->assertSame( 'application/json', $request['headers']['Content-Type'] );
+		$this->assertSame( '{"checkout_id":"chk_1","metadata":{"wc_order_id":"42"}}', $request['body'] );
+	}
+
+	public function test_a_422_raises_the_api_error_code(): void {
+		$client = new Client( $this->transport( array( 'status' => 422, 'body' => '{"error":{"code":"order_total_mismatch"}}' ) ), 'https://app.repejo.se', 'secret-token' );
+
+		try {
+			$client->create_session( array(), 'k' );
+			$this->fail( 'expected ApiException' );
+		} catch ( ApiException $e ) {
+			$this->assertSame( 422, $e->status() );
+			$this->assertSame( 'order_total_mismatch', $e->error_code() );
+			$this->assertStringNotContainsString( 'secret-token', $e->getMessage() );
+		}
+	}
+
+	public function test_a_201_without_a_session_token_is_an_error(): void {
+		$client = new Client( $this->transport( array( 'status' => 201, 'body' => '{"id":"pls_1"}' ) ), 'https://app.repejo.se', 't' );
+
+		$this->expectException( ApiException::class );
+		$client->create_session( array(), 'k' );
+	}
+
+	public function test_get_and_cancel_address_the_session(): void {
+		$transport = $this->transport( array( 'status' => 200, 'body' => '{"id":"pls_1","status":"succeeded"}' ) );
+		$client    = new Client( $transport, 'https://app.repejo.se', 't' );
+
+		$this->assertSame( 'succeeded', $client->get_session( 'pls_1' )['status'] );
+		$client->cancel_session( 'pls_1' );
+
+		$this->assertSame( array( 'GET', 'https://app.repejo.se/api/v1/payment_session/pls_1', null ), array( $transport->requests[0]['method'], $transport->requests[0]['url'], $transport->requests[0]['body'] ) );
+		$this->assertSame( array( 'POST', 'https://app.repejo.se/api/v1/payment_session/pls_1/cancel' ), array( $transport->requests[1]['method'], $transport->requests[1]['url'] ) );
+	}
+
+	public function test_register_wallet_domain_sends_the_domain(): void {
+		$transport = $this->transport( array( 'status' => 201, 'body' => '{}' ) );
+
+		( new Client( $transport, 'https://app.repejo.se', 't' ) )->register_wallet_domain( 'actionaid.se' );
+
+		$this->assertSame( 'https://app.repejo.se/api/v1/wallet_domains', $transport->requests[0]['url'] );
+		$this->assertSame( '{"domain":"actionaid.se"}', $transport->requests[0]['body'] );
+	}
+}

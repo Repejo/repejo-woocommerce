@@ -11,3 +11,6 @@ declare(strict_types=1);
 if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
 	exit;
 }
+
+delete_option( 'woocommerce_repejo_settings' );
+delete_transient( 'repejo_wc_wallet_notice' );

@@ -1,0 +1,263 @@
+# Copyright (C) 2026 Repejo
+# This file is distributed under the GPL-2.0-or-later.
+msgid ""
+msgstr ""
+"Content-Transfer-Encoding: 8bit\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"MIME-Version: 1.0\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"POT-Creation-Date: 2026-12-16T17:57:26+00:00\n"
+"Project-Id-Version: Repejo för WooCommerce 0.1.0\n"
+"Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/repejo-woocommerce\n"
+"X-Domain: repejo-woocommerce\n"
+"X-Generator: WP-CLI 3.0.1\n"
+
+#. Plugin Name of the plugin
+#: repejo-woocommerce.php:3
+msgid "Repejo för WooCommerce"
+msgstr ""
+
+#. Plugin URI of the plugin
+#: repejo-woocommerce.php:4
+msgid "https://github.com/Repejo/repejo-woocommerce"
+msgstr ""
+
+#. Description of the plugin
+#: repejo-woocommerce.php:5
+msgid "Kopplar ihop WooCommerce med Repejo."
+msgstr ""
+
+#. Author of the plugin
+#: repejo-woocommerce.php:11
+#: src/Gateway.php:25
+msgid "Repejo"
+msgstr ""
+
+#. Author URI of the plugin
+#: repejo-woocommerce.php:12
+msgid "https://repejo.se"
+msgstr ""
+
+#. translators: %s: list of missing settings
+#: src/Admin.php:62
+#, php-format
+msgid "Repejo är aktiverat men saknar inställningar: %s."
+msgstr ""
+
+#: src/Admin.php:67
+msgid "Öppna inställningarna"
+msgstr ""
+
+#: src/Admin.php:73
+msgid "Du har inte behörighet att göra detta."
+msgstr ""
+
+#: src/Admin.php:81
+msgid "Spara API-nyckeln innan du registrerar domänen."
+msgstr ""
+
+#. translators: %s: domain
+#: src/Admin.php:90
+#, php-format
+msgid "Domänen %s är registrerad för Apple Pay."
+msgstr ""
+
+#. translators: %s: error code from Repejo
+#: src/Admin.php:97
+#, php-format
+msgid "Domänen kunde inte registreras (%s)."
+msgstr ""
+
+#: src/Checkout/ClassicCheckout.php:88
+msgid "Betalningen kunde inte laddas. Ladda om sidan och försök igen."
+msgstr ""
+
+#: src/Checkout/ClassicCheckout.php:89
+msgid "Betalningen genomfördes inte. Försök igen eller välj ett annat betalsätt."
+msgstr ""
+
+#: src/Checkout/ClassicCheckout.php:90
+msgid "Fyll i betaluppgifterna."
+msgstr ""
+
+#: src/Checkout/ClassicCheckout.php:152
+msgid "Ordern kan inte betalas."
+msgstr ""
+
+#: src/Checkout/ClassicCheckout.php:155
+msgid "Logga in för att betala ordern."
+msgstr ""
+
+#: src/Company/CompanyFields.php:41
+msgid "Jag handlar som företag"
+msgstr ""
+
+#: src/Company/CompanyFields.php:50
+msgid "Företagsnamn"
+msgstr ""
+
+#: src/Company/CompanyFields.php:59
+msgid "Organisationsnummer"
+msgstr ""
+
+#: src/Company/CompanyFields.php:79
+msgid "Fyll i företagsnamn."
+msgstr ""
+
+#: src/Company/CompanyFields.php:84
+msgid "Fyll i organisationsnummer."
+msgstr ""
+
+#: src/Company/CompanyFields.php:86
+msgid "Organisationsnumret är inte giltigt. Skriv det som NNNNNN-NNNN."
+msgstr ""
+
+#: src/Company/CompanyFields.php:116
+msgid "Organisationsnummer:"
+msgstr ""
+
+#: src/Dependencies.php:35
+msgid "Repejo för WooCommerce kräver att WooCommerce är installerat och aktiverat."
+msgstr ""
+
+#: src/Gateway.php:26
+msgid "Ta betalt med kort, Swish, Apple Pay, Google Pay och faktura genom Repejo."
+msgstr ""
+
+#: src/Gateway.php:42
+msgid "Aktivera"
+msgstr ""
+
+#: src/Gateway.php:44
+msgid "Ta betalt med Repejo"
+msgstr ""
+
+#: src/Gateway.php:48
+msgid "Namn i kassan"
+msgstr ""
+
+#: src/Gateway.php:50
+msgid "Kort, Swish eller faktura"
+msgstr ""
+
+#: src/Gateway.php:53
+msgid "Beskrivning i kassan"
+msgstr ""
+
+#: src/Gateway.php:58
+msgid "Text på köpknappen"
+msgstr ""
+
+#: src/Gateway.php:60
+msgid "Betala"
+msgstr ""
+
+#: src/Gateway.php:63
+msgid "Koppling till Repejo"
+msgstr ""
+
+#. translators: %s: webhook URL
+#: src/Gateway.php:67
+#, php-format
+msgid "Lägg in den här adressen som webhook i Repejo (Inställningar → Webhooks) med händelserna payment_session.succeeded, payment_session.awaiting_payment, payment_session.expired, payment_session.cancelled och receivable.updated: %s"
+msgstr ""
+
+#: src/Gateway.php:72
+msgid "Miljö"
+msgstr ""
+
+#: src/Gateway.php:76
+msgid "Produktion (app.repejo.se)"
+msgstr ""
+
+#: src/Gateway.php:77
+msgid "Test (test.repejo.se)"
+msgstr ""
+
+#: src/Gateway.php:81
+#: src/Settings.php:71
+msgid "API-nyckel"
+msgstr ""
+
+#: src/Gateway.php:83
+msgid "Skapa nyckeln i Repejo under Inställningar → API-nycklar."
+msgstr ""
+
+#: src/Gateway.php:86
+#: src/Settings.php:72
+msgid "Checkout-id"
+msgstr ""
+
+#: src/Gateway.php:88
+msgid "Id för den checkout i Repejo som tar emot betalningarna, till exempel chk_…."
+msgstr ""
+
+#: src/Gateway.php:91
+#: src/Settings.php:73
+msgid "Checkoutens kortkod"
+msgstr ""
+
+#: src/Gateway.php:93
+msgid "Kortkoden i checkoutens länk, till exempel AbC12 i https://app.repejo.se/s/AbC12."
+msgstr ""
+
+#: src/Gateway.php:96
+#: src/Settings.php:74
+msgid "Webhook-hemlighet"
+msgstr ""
+
+#: src/Gateway.php:98
+msgid "Hemligheten som Repejo visar för webhooken (klicka på Visa vid Secret)."
+msgstr ""
+
+#: src/Gateway.php:101
+msgid "Apple Pay"
+msgstr ""
+
+#: src/Gateway.php:127
+msgid "Lämna tomt för att behålla nuvarande"
+msgstr ""
+
+#: src/Gateway.php:157
+msgid "Registrera domän för Apple Pay"
+msgstr ""
+
+#. translators: %s: the shop's domain
+#: src/Gateway.php:162
+#, php-format
+msgid "Registrerar %s hos Repejo så att Apple Pay visas i kassan. Spara API-nyckeln först."
+msgstr ""
+
+#: src/Gateway.php:222
+msgid "Betalningen kräver JavaScript. Aktivera JavaScript och försök igen."
+msgstr ""
+
+#: src/Order/PaymentSessions.php:151
+msgid "Beloppet kunde inte stämmas av. Ladda om sidan och försök igen."
+msgstr ""
+
+#: src/Order/PaymentSessions.php:154
+msgid "Betalningen kunde inte startas. Försök igen om en stund."
+msgstr ""
+
+#: src/ThankYou.php:41
+msgid "Tack! Vi skickar fakturan till din e-postadress."
+msgstr ""
+
+#: src/ThankYou.php:46
+msgid "Betalningen behandlas. Du får en bekräftelse via e-post när den är klar."
+msgstr ""
+
+#: src/ThankYou.php:51
+msgid "Vi kunde inte kontrollera betalningen just nu. Du får en bekräftelse via e-post när den är klar."
+msgstr ""
+
+#: src/ThankYou.php:57
+msgid "Betalningen genomfördes inte."
+msgstr ""
+
+#: src/ThankYou.php:82
+msgid "Försök betala igen"
+msgstr ""

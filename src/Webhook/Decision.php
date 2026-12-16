@@ -1,0 +1,81 @@
+<?php
+/**
+ * What to do with an order for one webhook event.
+ *
+ * @package Repejo\WooCommerce
+ */
+
+declare(strict_types=1);
+
+namespace Repejo\WooCommerce\Webhook;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+final class Decision {
+
+	public const IGNORE   = 'ignore';
+	public const COMPLETE = 'complete';
+	public const ON_HOLD  = 'on_hold';
+	public const CANCEL   = 'cancel';
+	public const REFUNDED = 'refunded';
+	public const NOTE     = 'note';
+
+	/** @var string */
+	public $action;
+
+	/** @var string Order note, or why the event was ignored. */
+	public $message;
+
+	/** @var string */
+	public $transaction_id;
+
+	/** @var string */
+	public $receivable_id;
+
+	/** @var string */
+	public $payment_method;
+
+	/** @var bool The payment arrived after the order was cancelled or failed, so stock must be reduced again. */
+	public $after_cancel = false;
+
+	private function __construct( string $action, string $message, string $transaction_id = '', string $receivable_id = '', string $payment_method = '' ) {
+		$this->action         = $action;
+		$this->message        = $message;
+		$this->transaction_id = $transaction_id;
+		$this->receivable_id  = $receivable_id;
+		$this->payment_method = $payment_method;
+	}
+
+	public static function ignore( string $reason ): self {
+		return new self( self::IGNORE, $reason );
+	}
+
+	public static function complete( string $note, string $transaction_id, string $receivable_id, string $payment_method ): self {
+		return new self( self::COMPLETE, $note, $transaction_id, $receivable_id, $payment_method );
+	}
+
+	public static function complete_after_cancel( string $note, string $transaction_id, string $receivable_id, string $payment_method ): self {
+		$decision               = new self( self::COMPLETE, $note, $transaction_id, $receivable_id, $payment_method );
+		$decision->after_cancel = true;
+
+		return $decision;
+	}
+
+	public static function on_hold( string $note, string $receivable_id = '' ): self {
+		return new self( self::ON_HOLD, $note, '', $receivable_id );
+	}
+
+	public static function cancel( string $note ): self {
+		return new self( self::CANCEL, $note );
+	}
+
+	public static function refunded( string $note ): self {
+		return new self( self::REFUNDED, $note );
+	}
+
+	public static function note( string $note ): self {
+		return new self( self::NOTE, $note );
+	}
+}
