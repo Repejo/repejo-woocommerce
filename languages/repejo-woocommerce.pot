@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-16T17:57:26+00:00\n"
+"POT-Creation-Date: 2026-12-16T21:40:43+00:00\n"
 "Project-Id-Version: Repejo för WooCommerce 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/repejo-woocommerce\n"
 "X-Domain: repejo-woocommerce\n"
@@ -70,23 +70,29 @@ msgstr ""
 msgid "Domänen kunde inte registreras (%s)."
 msgstr ""
 
-#: src/Checkout/ClassicCheckout.php:88
+#: src/Checkout/ClassicCheckout.php:90
 msgid "Betalningen kunde inte laddas. Ladda om sidan och försök igen."
 msgstr ""
 
-#: src/Checkout/ClassicCheckout.php:89
+#: src/Checkout/ClassicCheckout.php:91
 msgid "Betalningen genomfördes inte. Försök igen eller välj ett annat betalsätt."
 msgstr ""
 
-#: src/Checkout/ClassicCheckout.php:90
+#: src/Checkout/ClassicCheckout.php:92
 msgid "Fyll i betaluppgifterna."
 msgstr ""
 
-#: src/Checkout/ClassicCheckout.php:152
+#: src/Checkout/ClassicCheckout.php:93
+msgid "obligatoriskt"
+msgstr ""
+
+#: src/Checkout/ClassicCheckout.php:170
+#: src/Checkout/ClassicCheckout.php:176
+#: src/Checkout/ClassicCheckout.php:185
 msgid "Ordern kan inte betalas."
 msgstr ""
 
-#: src/Checkout/ClassicCheckout.php:155
+#: src/Checkout/ClassicCheckout.php:179
 msgid "Logga in för att betala ordern."
 msgstr ""
 
@@ -103,14 +109,17 @@ msgid "Organisationsnummer"
 msgstr ""
 
 #: src/Company/CompanyFields.php:79
+#: src/Order/BuyerMessage.php:47
 msgid "Fyll i företagsnamn."
 msgstr ""
 
 #: src/Company/CompanyFields.php:84
+#: src/Order/BuyerMessage.php:45
 msgid "Fyll i organisationsnummer."
 msgstr ""
 
 #: src/Company/CompanyFields.php:86
+#: src/Order/BuyerMessage.php:43
 msgid "Organisationsnumret är inte giltigt. Skriv det som NNNNNN-NNNN."
 msgstr ""
 
@@ -177,7 +186,7 @@ msgid "Test (test.repejo.se)"
 msgstr ""
 
 #: src/Gateway.php:81
-#: src/Settings.php:71
+#: src/Settings.php:83
 msgid "API-nyckel"
 msgstr ""
 
@@ -186,7 +195,7 @@ msgid "Skapa nyckeln i Repejo under Inställningar → API-nycklar."
 msgstr ""
 
 #: src/Gateway.php:86
-#: src/Settings.php:72
+#: src/Settings.php:84
 msgid "Checkout-id"
 msgstr ""
 
@@ -195,7 +204,7 @@ msgid "Id för den checkout i Repejo som tar emot betalningarna, till exempel ch
 msgstr ""
 
 #: src/Gateway.php:91
-#: src/Settings.php:73
+#: src/Settings.php:85
 msgid "Checkoutens kortkod"
 msgstr ""
 
@@ -204,7 +213,7 @@ msgid "Kortkoden i checkoutens länk, till exempel AbC12 i https://app.repejo.se
 msgstr ""
 
 #: src/Gateway.php:96
-#: src/Settings.php:74
+#: src/Settings.php:86
 msgid "Webhook-hemlighet"
 msgstr ""
 
@@ -234,12 +243,46 @@ msgstr ""
 msgid "Betalningen kräver JavaScript. Aktivera JavaScript och försök igen."
 msgstr ""
 
-#: src/Order/PaymentSessions.php:151
+#: src/Order/BuyerMessage.php:35
+msgid "Ange ett giltigt telefonnummer."
+msgstr ""
+
+#: src/Order/BuyerMessage.php:37
+msgid "Ange en giltig e-postadress."
+msgstr ""
+
+#: src/Order/BuyerMessage.php:39
+msgid "Ange en giltig e-postadress för fakturan."
+msgstr ""
+
+#: src/Order/BuyerMessage.php:41
+msgid "Ange en e-postadress för fakturan."
+msgstr ""
+
+#: src/Order/BuyerMessage.php:49
 msgid "Beloppet kunde inte stämmas av. Ladda om sidan och försök igen."
 msgstr ""
 
-#: src/Order/PaymentSessions.php:154
+#: src/Order/BuyerMessage.php:54
+msgid "Kassan kunde inte skicka ordern till Repejo. Kontakta butiken."
+msgstr ""
+
+#: src/Order/BuyerMessage.php:60
 msgid "Betalningen kunde inte startas. Försök igen om en stund."
+msgstr ""
+
+#. translators: %s: order number
+#: src/Order/OrderUpdater.php:87
+#, php-format
+msgid "Dubbelbetalning på order %s"
+msgstr ""
+
+#: src/Order/OrderUpdater.php:91
+msgid "Visa ordern"
+msgstr ""
+
+#: src/Order/PaymentSessions.php:183
+msgid "Din betalning behandlas. Vänta en stund. Du får en bekräftelse via e-post när den är klar."
 msgstr ""
 
 #: src/ThankYou.php:41
