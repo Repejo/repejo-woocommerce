@@ -56,7 +56,7 @@ final class SessionPayloadBuilder {
 			'order'              => array(
 				'external_id' => (string) $order->id,
 				'number'      => $order->number,
-				'lines'       => array_map( array( self::class, 'line' ), $order->lines ),
+				'lines'       => array_map( array( self::class, 'line' ), self::absorb_rounding( $order ) ),
 			),
 		);
 
@@ -69,23 +69,66 @@ final class SessionPayloadBuilder {
 	}
 
 	/**
-	 * @param array{type: string, name: string, sku: string, quantity: int, total_minor: int} $line
+	 * The lines with WooCommerce's tax rounding residue moved onto the
+	 * largest line, so that the line totals plus shipping equal the order
+	 * total to the öre. A gap larger than one öre per line is not rounding
+	 * and is left for Repejo to refuse.
+	 *
+	 * @return array<int, array{type: string, name: string, sku: string, quantity: int, subtotal_minor: int, total_minor: int}>
+	 */
+	private static function absorb_rounding( OrderSnapshot $order ): array {
+		$lines = $order->lines;
+		$sum   = 0;
+		foreach ( $lines as $line ) {
+			$sum += $line['total_minor'];
+		}
+		foreach ( $order->shipping as $line ) {
+			$sum += $line['total_minor'];
+		}
+
+		$residue = $order->total_minor - $sum;
+		if ( 0 === $residue || abs( $residue ) > count( $lines ) + count( $order->shipping ) ) {
+			return $lines;
+		}
+
+		$largest = null;
+		foreach ( $lines as $index => $line ) {
+			if ( null === $largest || $line['total_minor'] > $lines[ $largest ]['total_minor'] ) {
+				$largest = $index;
+			}
+		}
+		if ( null === $largest || $lines[ $largest ]['total_minor'] + $residue < 0 ) {
+			return $lines;
+		}
+
+		$lines[ $largest ]['total_minor'] += $residue;
+
+		return $lines;
+	}
+
+	/**
+	 * A line's unit_price is the list price per unit before discounts and its
+	 * total what the buyer pays for the line. A negative fee is a discount
+	 * line.
+	 *
+	 * @param array{type: string, name: string, sku: string, quantity: int, subtotal_minor: int, total_minor: int} $line
 	 * @return array<string, mixed>
 	 */
 	private static function line( array $line ): array {
 		$quantity = max( 1, $line['quantity'] );
+		$type     = 'fee' === $line['type'] && $line['total_minor'] < 0 ? 'discount' : $line['type'];
 
 		$sku = '' === $line['sku'] ? array() : array( 'sku' => $line['sku'] );
 
 		return array_merge(
 			array(
-				'type' => $line['type'],
+				'type' => $type,
 				'name' => $line['name'],
 			),
 			$sku,
 			array(
 				'quantity'   => $quantity,
-				'unit_price' => Money::format( intdiv( $line['total_minor'], $quantity ) ),
+				'unit_price' => Money::format( (int) round( abs( $line['subtotal_minor'] ) / $quantity ) ),
 				'total'      => Money::format( $line['total_minor'] ),
 			)
 		);

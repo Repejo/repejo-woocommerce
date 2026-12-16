@@ -47,10 +47,11 @@ final class OrderSnapshot {
 	public $organisation_number;
 
 	/**
-	 * Each line: type (product|donation|fee), name, sku, quantity, total_minor
-	 * (including tax and after discounts).
+	 * Each line: type (product|donation|fee), name, sku, quantity,
+	 * subtotal_minor (including tax, before discounts) and total_minor
+	 * (including tax, after discounts).
 	 *
-	 * @var array<int, array{type: string, name: string, sku: string, quantity: int, total_minor: int}>
+	 * @var array<int, array{type: string, name: string, sku: string, quantity: int, subtotal_minor: int, total_minor: int}>
 	 */
 	public $lines;
 
@@ -63,7 +64,7 @@ final class OrderSnapshot {
 
 	/**
 	 * @param array<string, string>                                                                         $billing  Billing fields.
-	 * @param array<int, array{type: string, name: string, sku: string, quantity: int, total_minor: int}> $lines    Item and fee lines.
+	 * @param array<int, array{type: string, name: string, sku: string, quantity: int, subtotal_minor: int, total_minor: int}> $lines Item and fee lines.
 	 * @param array<int, array{name: string, total_minor: int}>                                            $shipping Shipping lines.
 	 */
 	public function __construct(

@@ -34,11 +34,12 @@ final class OrderSnapshotFactory {
 			$type = (string) apply_filters( 'repejo_wc_line_type', 'product', $item, $order );
 
 			$lines[] = array(
-				'type'        => 'donation' === $type ? 'donation' : 'product',
-				'name'        => $item->get_name(),
-				'sku'         => $product ? (string) $product->get_sku() : '',
-				'quantity'    => (int) $item->get_quantity(),
-				'total_minor' => Money::to_minor( (float) $item->get_total() + (float) $item->get_total_tax() ),
+				'type'           => 'donation' === $type ? 'donation' : 'product',
+				'name'           => $item->get_name(),
+				'sku'            => $product ? (string) $product->get_sku() : '',
+				'quantity'       => (int) $item->get_quantity(),
+				'subtotal_minor' => Money::to_minor( (float) $item->get_subtotal() + (float) $item->get_subtotal_tax() ),
+				'total_minor'    => Money::to_minor( (float) $item->get_total() + (float) $item->get_total_tax() ),
 			);
 		}
 
@@ -46,12 +47,14 @@ final class OrderSnapshotFactory {
 			if ( ! $fee instanceof \WC_Order_Item_Fee ) {
 				continue;
 			}
+			$total   = Money::to_minor( (float) $fee->get_total() + (float) $fee->get_total_tax() );
 			$lines[] = array(
-				'type'        => 'fee',
-				'name'        => $fee->get_name(),
-				'sku'         => '',
-				'quantity'    => 1,
-				'total_minor' => Money::to_minor( (float) $fee->get_total() + (float) $fee->get_total_tax() ),
+				'type'           => 'fee',
+				'name'           => $fee->get_name(),
+				'sku'            => '',
+				'quantity'       => 1,
+				'subtotal_minor' => $total,
+				'total_minor'    => $total,
 			);
 		}
 

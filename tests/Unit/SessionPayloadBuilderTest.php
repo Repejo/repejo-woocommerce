@@ -30,9 +30,9 @@ final class SessionPayloadBuilderTest extends TestCase {
 				'is_company'          => false,
 				'organisation_number' => '',
 				'lines'               => array(
-					array( 'type' => 'product', 'name' => 'Gåvobevis Get', 'sku' => 'GET-1', 'quantity' => 1, 'total_minor' => 29000 ),
-					array( 'type' => 'product', 'name' => 'Tryckt kort', 'sku' => 'KORT', 'quantity' => 2, 'total_minor' => 5000 ),
-					array( 'type' => 'fee', 'name' => 'Expeditionsavgift', 'sku' => '', 'quantity' => 1, 'total_minor' => 2500 ),
+					array( 'type' => 'product', 'name' => 'Gåvobevis Get', 'sku' => 'GET-1', 'quantity' => 1, 'subtotal_minor' => 29000, 'total_minor' => 29000 ),
+					array( 'type' => 'product', 'name' => 'Tryckt kort', 'sku' => 'KORT', 'quantity' => 2, 'subtotal_minor' => 5000, 'total_minor' => 5000 ),
+					array( 'type' => 'fee', 'name' => 'Expeditionsavgift', 'sku' => '', 'quantity' => 1, 'subtotal_minor' => 2500, 'total_minor' => 2500 ),
 				),
 				'shipping'            => array(),
 				'total'               => 36500,
@@ -118,7 +118,7 @@ final class SessionPayloadBuilderTest extends TestCase {
 	public function test_a_donation_line_keeps_its_type(): void {
 		$order = $this->order(
 			array(
-				'lines' => array( array( 'type' => 'donation', 'name' => 'Valfri gåva', 'sku' => '', 'quantity' => 1, 'total_minor' => 15000 ) ),
+				'lines' => array( array( 'type' => 'donation', 'name' => 'Valfri gåva', 'sku' => '', 'quantity' => 1, 'subtotal_minor' => 15000, 'total_minor' => 15000 ) ),
 				'total' => 15000,
 			)
 		);
@@ -192,5 +192,109 @@ final class SessionPayloadBuilderTest extends TestCase {
 
 	public function test_a_private_buyer_has_no_company_fields(): void {
 		$this->assertArrayNotHasKey( 'payer_type', $this->build( $this->order() )['payer'] );
+	}
+
+	private static function line_sum( array $payload ): int {
+		$sum = array_sum(
+			array_map(
+				static function ( array $line ): int {
+					return (int) round( (float) $line['total'] * 100 );
+				},
+				$payload['order']['lines']
+			)
+		);
+		if ( isset( $payload['order']['shipping'] ) ) {
+			$sum += (int) round( (float) $payload['order']['shipping']['amount'] * 100 );
+		}
+
+		return $sum;
+	}
+
+	public function test_a_quantity_line_with_a_fixed_cart_coupon_sends_the_list_price_and_the_discounted_total(): void {
+		$order = $this->order(
+			array(
+				'lines' => array( array( 'type' => 'product', 'name' => 'Tryckt kort', 'sku' => 'KORT', 'quantity' => 3, 'subtotal_minor' => 15000, 'total_minor' => 14000 ) ),
+				'total' => 14000,
+			)
+		);
+
+		$payload = $this->build( $order );
+
+		$this->assertSame(
+			array( array( 'type' => 'product', 'name' => 'Tryckt kort', 'sku' => 'KORT', 'quantity' => 3, 'unit_price' => '50.00', 'total' => '140.00' ) ),
+			$payload['order']['lines']
+		);
+		$this->assertSame( 14000, self::line_sum( $payload ) );
+	}
+
+	public function test_a_coupon_split_over_lines_with_shipping_adds_up_to_the_amount(): void {
+		$order = $this->order(
+			array(
+				'lines'    => array(
+					array( 'type' => 'product', 'name' => 'Gåvobevis', 'sku' => 'A', 'quantity' => 2, 'subtotal_minor' => 20000, 'total_minor' => 16001 ),
+					array( 'type' => 'product', 'name' => 'Kort', 'sku' => 'B', 'quantity' => 1, 'subtotal_minor' => 5000, 'total_minor' => 4000 ),
+				),
+				'shipping' => array( array( 'name' => 'PostNord', 'total_minor' => 4900 ) ),
+				'total'    => 24901,
+			)
+		);
+
+		$payload = $this->build( $order );
+		$lines   = $payload['order']['lines'];
+
+		$this->assertSame( array( '100.00', '160.01' ), array( $lines[0]['unit_price'], $lines[0]['total'] ) );
+		$this->assertSame( array( '50.00', '40.00' ), array( $lines[1]['unit_price'], $lines[1]['total'] ) );
+		$this->assertSame( 24901, self::line_sum( $payload ) );
+	}
+
+	public function test_an_ore_of_tax_rounding_goes_on_the_largest_line(): void {
+		$order = $this->order(
+			array(
+				'lines'    => array(
+					array( 'type' => 'product', 'name' => 'Kort', 'sku' => 'B', 'quantity' => 1, 'subtotal_minor' => 3333, 'total_minor' => 3333 ),
+					array( 'type' => 'product', 'name' => 'Gåvobevis', 'sku' => 'A', 'quantity' => 3, 'subtotal_minor' => 9999, 'total_minor' => 9999 ),
+				),
+				'shipping' => array( array( 'name' => 'PostNord', 'total_minor' => 4900 ) ),
+				'total'    => 18233,
+			)
+		);
+
+		$payload = $this->build( $order );
+
+		$this->assertSame( '33.33', $payload['order']['lines'][0]['total'] );
+		$this->assertSame( '100.00', $payload['order']['lines'][1]['total'] );
+		$this->assertSame( '33.33', $payload['order']['lines'][1]['unit_price'] );
+		$this->assertSame( 18233, self::line_sum( $payload ) );
+	}
+
+	public function test_a_gap_larger_than_rounding_is_not_hidden(): void {
+		$order = $this->order(
+			array(
+				'lines' => array( array( 'type' => 'product', 'name' => 'Kort', 'sku' => 'B', 'quantity' => 1, 'subtotal_minor' => 5000, 'total_minor' => 5000 ) ),
+				'total' => 4000,
+			)
+		);
+
+		$this->assertSame( '50.00', $this->build( $order )['order']['lines'][0]['total'] );
+	}
+
+	public function test_a_negative_fee_is_a_discount_line(): void {
+		$order = $this->order(
+			array(
+				'lines' => array(
+					array( 'type' => 'product', 'name' => 'Gåvobevis', 'sku' => 'A', 'quantity' => 1, 'subtotal_minor' => 29000, 'total_minor' => 29000 ),
+					array( 'type' => 'fee', 'name' => 'Medlemsrabatt', 'sku' => '', 'quantity' => 1, 'subtotal_minor' => -2000, 'total_minor' => -2000 ),
+				),
+				'total' => 27000,
+			)
+		);
+
+		$payload = $this->build( $order );
+
+		$this->assertSame(
+			array( 'type' => 'discount', 'name' => 'Medlemsrabatt', 'quantity' => 1, 'unit_price' => '20.00', 'total' => '-20.00' ),
+			$payload['order']['lines'][1]
+		);
+		$this->assertSame( 27000, self::line_sum( $payload ) );
 	}
 }
