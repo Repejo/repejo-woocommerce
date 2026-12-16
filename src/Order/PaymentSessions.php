@@ -114,8 +114,12 @@ final class PaymentSessions {
 				'receivable_id'       => $session['receivable_id'] ?? '',
 				'payment_method_type' => $session['used_payment_method'] ?? '',
 			);
-			$decision = EventMapper::decide( $event[ $status ], $data, OrderUpdater::state( $order ) );
-			OrderUpdater::apply( $order, $decision );
+			OrderLock::run(
+				$order->get_id(),
+				static function ( \WC_Order $fresh ) use ( $event, $status, $data ): void {
+					OrderUpdater::apply( $fresh, EventMapper::decide( $event[ $status ], $data, OrderUpdater::state( $fresh ) ) );
+				}
+			);
 		}
 
 		return $status;
@@ -131,6 +135,12 @@ final class PaymentSessions {
 			return true;
 		}
 
+		// Repejo answers the cancel with a payment_session.cancelled webhook,
+		// which can arrive before the new session is saved. Without a current
+		// session the webhook does not cancel the order.
+		$order->update_meta_data( Meta::SESSION_ID, '' );
+		$order->save();
+
 		try {
 			$this->client->cancel_session( $previous );
 			return true;
@@ -141,6 +151,8 @@ final class PaymentSessions {
 			}
 		}
 
+		$order->update_meta_data( Meta::SESSION_ID, $previous );
+		$order->save();
 		$status = $this->sync( $order );
 
 		return ! in_array( $status, array( 'succeeded', 'processing', 'awaiting_payment' ), true );

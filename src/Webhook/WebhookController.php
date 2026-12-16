@@ -12,6 +12,7 @@ namespace Repejo\WooCommerce\Webhook;
 
 use Repejo\WooCommerce\Log;
 use Repejo\WooCommerce\Order\Meta;
+use Repejo\WooCommerce\Order\OrderLock;
 use Repejo\WooCommerce\Order\OrderUpdater;
 use Repejo\WooCommerce\Settings;
 
@@ -64,19 +65,29 @@ final class WebhookController {
 			return $this->ignored( $type, $event_id, 'no matching order' );
 		}
 
-		$seen = $order->get_meta( Meta::EVENT_IDS );
-		$seen = is_array( $seen ) ? $seen : array();
-		if ( '' !== $event_id && in_array( $event_id, $seen, true ) ) {
+		$decision = OrderLock::run(
+			$order->get_id(),
+			static function ( \WC_Order $order ) use ( $type, $data, $event_id ): ?Decision {
+				$seen = $order->get_meta( Meta::EVENT_IDS );
+				$seen = is_array( $seen ) ? $seen : array();
+				if ( '' !== $event_id && in_array( $event_id, $seen, true ) ) {
+					return null;
+				}
+
+				$decision = EventMapper::decide( $type, $data, OrderUpdater::state( $order ) );
+
+				if ( '' !== $event_id ) {
+					$seen[] = $event_id;
+					$order->update_meta_data( Meta::EVENT_IDS, array_slice( $seen, -self::KEPT_EVENT_IDS ) );
+				}
+				OrderUpdater::apply( $order, $decision );
+
+				return $decision;
+			}
+		);
+		if ( null === $decision ) {
 			return $this->ignored( $type, $event_id, sprintf( 'order %d: duplicate event', $order->get_id() ) );
 		}
-
-		$decision = EventMapper::decide( $type, $data, OrderUpdater::state( $order ) );
-
-		if ( '' !== $event_id ) {
-			$seen[] = $event_id;
-			$order->update_meta_data( Meta::EVENT_IDS, array_slice( $seen, -self::KEPT_EVENT_IDS ) );
-		}
-		OrderUpdater::apply( $order, $decision );
 
 		Log::info(
 			sprintf(
