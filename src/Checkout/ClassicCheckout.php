@@ -101,7 +101,7 @@ final class ClassicCheckout {
 				$params = array_merge(
 					$params,
 					OrderPayAccess::order_params(
-						OrderPayAccess::check_order( $order, $key ),
+						OrderPayAccess::check_order( $order, $key, true ),
 						array(
 							'ajaxUrl' => \WC_AJAX::get_endpoint( self::PAY_ORDER_AJAX ),
 							'nonce'   => wp_create_nonce( self::PAY_ORDER_AJAX ),
@@ -172,6 +172,7 @@ final class ClassicCheckout {
 		switch ( OrderPayAccess::check_order( $order, $key ) ) {
 			case OrderPayAccess::WRONG_KEY:
 			case OrderPayAccess::NOT_OWNER:
+			case OrderPayAccess::VERIFY_EMAIL:
 				wp_send_json( array( 'result' => 'failure', 'message' => __( 'Ordern kan inte betalas.', 'repejo-woocommerce' ) ), 403 );
 				break;
 			case OrderPayAccess::LOG_IN:
