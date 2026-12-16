@@ -88,14 +88,14 @@ final class SessionPayloadBuilderTest extends TestCase {
 		$this->assertSame( 600, $payload['expires_in'] );
 	}
 
-	public function test_lines_carry_unit_price_and_total_and_fees_are_fee_lines(): void {
+	public function test_lines_carry_unit_price_and_total_fees_are_fee_lines_and_no_sku_is_left_out(): void {
 		$lines = $this->build( $this->order() )['order']['lines'];
 
 		$this->assertSame(
 			array(
 				array( 'type' => 'product', 'name' => 'Gåvobevis Get', 'sku' => 'GET-1', 'quantity' => 1, 'unit_price' => '290.00', 'total' => '290.00' ),
 				array( 'type' => 'product', 'name' => 'Tryckt kort', 'sku' => 'KORT', 'quantity' => 2, 'unit_price' => '25.00', 'total' => '50.00' ),
-				array( 'type' => 'fee', 'name' => 'Expeditionsavgift', 'sku' => '', 'quantity' => 1, 'unit_price' => '25.00', 'total' => '25.00' ),
+				array( 'type' => 'fee', 'name' => 'Expeditionsavgift', 'quantity' => 1, 'unit_price' => '25.00', 'total' => '25.00' ),
 			),
 			$lines
 		);

@@ -14,6 +14,16 @@
 	display: block;
 }
 
+/* Above WooCommerce's blockUI overlay (z-index 1000 and up). */
+.repejo-paying {
+	position: relative;
+	z-index: 1100;
+}
+
+.repejo-home.repejo-paying {
+	position: absolute;
+}
+
 form.checkout:not(.repejo-is-company) .repejo-company-field {
 	display: none;
 }

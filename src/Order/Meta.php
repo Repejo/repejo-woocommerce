@@ -17,6 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 final class Meta {
 
 	public const ATTEMPT             = '_repejo_attempt';
+	public const UNANSWERED_ATTEMPT  = '_repejo_unanswered_attempt';
 	public const SESSION_ID          = '_repejo_session_id';
 	public const SESSION_TOKEN       = '_repejo_session_token';
 	public const SHORT_CODE          = '_repejo_short_code';

@@ -55,6 +55,19 @@
 		$form.block({ message: null, overlayCSS: { background: '#fff', opacity: 0.6 } });
 	}
 
+	// The form stays blocked while pay() runs, so it cannot be submitted twice;
+	// the element is lifted over WooCommerce's overlay so the buyer can still
+	// cancel Swish, type a phone number or choose another method.
+	function elementBox() {
+		var home = document.getElementById('repejo-home');
+		return home || document.getElementById('repejo-slot');
+	}
+
+	function setPaying(paying) {
+		var box = elementBox();
+		if (box) box.classList.toggle('repejo-paying', paying);
+	}
+
 	function isSilentRejection(error) {
 		var reason = error && error.reason;
 		return reason === 'cancelled' || reason === 'canceled' || reason === 'aborted';
@@ -62,6 +75,7 @@
 
 	function failPayment($form, error) {
 		returnUrl = null;
+		setPaying(false);
 		clearHash();
 		unblock($form);
 		if (isSilentRejection(error)) return;
@@ -70,6 +84,7 @@
 
 	function startPay($form, session) {
 		returnUrl = session.returnUrl;
+		setPaying(true);
 		R.pay(session).then(
 			function (result) {
 				if (R.isPaid(result)) {

@@ -75,13 +75,19 @@ final class SessionPayloadBuilder {
 	private static function line( array $line ): array {
 		$quantity = max( 1, $line['quantity'] );
 
-		return array(
-			'type'       => $line['type'],
-			'name'       => $line['name'],
-			'sku'        => $line['sku'],
-			'quantity'   => $quantity,
-			'unit_price' => Money::format( intdiv( $line['total_minor'], $quantity ) ),
-			'total'      => Money::format( $line['total_minor'] ),
+		$sku = '' === $line['sku'] ? array() : array( 'sku' => $line['sku'] );
+
+		return array_merge(
+			array(
+				'type' => $line['type'],
+				'name' => $line['name'],
+			),
+			$sku,
+			array(
+				'quantity'   => $quantity,
+				'unit_price' => Money::format( intdiv( $line['total_minor'], $quantity ) ),
+				'total'      => Money::format( $line['total_minor'] ),
+			)
 		);
 	}
 

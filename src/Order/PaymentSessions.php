@@ -45,10 +45,6 @@ final class PaymentSessions {
 			return null;
 		}
 
-		$attempt = (int) $order->get_meta( Meta::ATTEMPT ) + 1;
-		$order->update_meta_data( Meta::ATTEMPT, $attempt );
-		$order->save();
-
 		$return_url = $order->get_checkout_order_received_url();
 		$payload    = SessionPayloadBuilder::build(
 			OrderSnapshotFactory::from_order( $order ),
@@ -58,8 +54,18 @@ final class PaymentSessions {
 			SessionPayloadBuilder::expires_in( get_option( 'woocommerce_hold_stock_minutes', '' ) )
 		);
 
+		$fingerprint = AttemptKey::fingerprint( $payload );
+		$attempt     = AttemptKey::attempt(
+			(int) $order->get_meta( Meta::ATTEMPT ),
+			(string) $order->get_meta( Meta::UNANSWERED_ATTEMPT ),
+			$fingerprint
+		);
+		$order->update_meta_data( Meta::ATTEMPT, $attempt );
+		$order->update_meta_data( Meta::UNANSWERED_ATTEMPT, $fingerprint );
+		$order->save();
+
 		try {
-			$session = $this->client->create_session( $payload, $order->get_order_key() . '-' . $attempt );
+			$session = $this->client->create_session( $payload, AttemptKey::key( $order->get_order_key(), $attempt ) );
 		} catch ( ApiException $e ) {
 			Log::error( sprintf( 'Order %d: creating a payment session failed: %s', $order->get_id(), $e->getMessage() ) );
 			throw new PaymentError( self::buyer_message( $e ) );
@@ -69,6 +75,7 @@ final class PaymentSessions {
 		$ids[] = $session['id'];
 		$order->update_meta_data( Meta::SESSION_IDS, array_values( array_unique( $ids ) ) );
 		$order->update_meta_data( Meta::SESSION_ID, $session['id'] );
+		$order->update_meta_data( Meta::UNANSWERED_ATTEMPT, '' );
 		$order->update_meta_data( Meta::SESSION_TOKEN, $session['session_token'] );
 		$order->update_meta_data( Meta::SHORT_CODE, $session['short_code'] );
 		$order->add_order_note( sprintf( 'Repejo-betalsession %s skapad (försök %d).', $session['id'], $attempt ) );

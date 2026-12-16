@@ -151,9 +151,16 @@ checkout-fragment (`#repejo-amount`).
 När köparen klickar på köpknappen kontrollerar skriptet formuläret
 (`validate()`), skickar kassan, och servern skapar ordern och en betalsession i
 Repejo. Svaret pekar på `#repejo-pay`, så sidan ligger kvar medan skriptet
-anropar `pay()`. Lyckas betalningen går köparen till tacksidan; annars visas
-ett fel och köparen kan försöka igen. Ett nytt försök avbryter föregående
-session i Repejo.
+anropar `pay()`. Medan `pay()` pågår är kassan låst så att den inte kan
+skickas två gånger, men betalformuläret ligger ovanpå låsningen: köparen kan
+avbryta Swish, skriva in ett mobilnummer eller byta betalsätt. Lyckas
+betalningen går köparen till tacksidan; annars visas ett fel och köparen kan
+försöka igen. Ett nytt försök avbryter föregående session i Repejo.
+
+Anropet som skapar sessionen har en `Idempotency-Key` (`<order_key>-<försök>`).
+Fick anropet inget svar och skickas samma innehåll igen, används samma nyckel,
+så att Repejo inte skapar en andra session. Ett nytt försök, efter en skapad
+session eller med ändrat innehåll, får en ny nyckel.
 
 ## Utveckling
 
