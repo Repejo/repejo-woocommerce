@@ -305,6 +305,23 @@
 			});
 		}
 
+		// WooCommerce shows a notice's data-id field error inline only for
+		// classic notices (li[data-id]), not for a block theme's banners.
+		$body.on('checkout_error', function () {
+			$('.woocommerce-NoticeGroup-checkout [data-id]').each(function () {
+				var id = this.getAttribute('data-id');
+				var $field = $('#' + id);
+				var $row = $field.closest('.form-row');
+				if ($field.length !== 1 || !$row.length || $row.find('.checkout-inline-error-message').length) return;
+				var message = document.createElement('p');
+				message.id = id + '_description';
+				message.className = 'checkout-inline-error-message';
+				message.textContent = $.trim($(this).text());
+				$row.append(message).removeClass('woocommerce-validated').addClass('woocommerce-invalid');
+				$field.attr({ 'aria-describedby': message.id, 'aria-invalid': 'true' });
+			});
+		});
+
 		$form.on('checkout_place_order_' + GATEWAY, function () {
 			if (validated) {
 				validated = false;
