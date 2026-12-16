@@ -55,7 +55,7 @@ final class ClientTest extends TestCase {
 	}
 
 	public function test_a_422_raises_the_api_error_code(): void {
-		$client = new Client( $this->transport( array( 'status' => 422, 'body' => '{"error":{"code":"order_total_mismatch"}}' ) ), 'https://app.repejo.se', 'secret-token' );
+		$client = new Client( $this->transport( array( 'status' => 422, 'body' => '{"error":"order_total_mismatch"}' ) ), 'https://app.repejo.se', 'secret-token' );
 
 		try {
 			$client->create_session( array(), 'k' );
@@ -64,6 +64,17 @@ final class ClientTest extends TestCase {
 			$this->assertSame( 422, $e->status() );
 			$this->assertSame( 'order_total_mismatch', $e->error_code() );
 			$this->assertStringNotContainsString( 'secret-token', $e->getMessage() );
+		}
+	}
+
+	public function test_a_409_on_cancel_raises_payment_session_not_cancellable(): void {
+		$client = new Client( $this->transport( array( 'status' => 409, 'body' => '{"error":"payment_session_not_cancellable"}' ) ), 'https://app.repejo.se', 't' );
+
+		try {
+			$client->cancel_session( 'pls_1' );
+			$this->fail( 'expected ApiException' );
+		} catch ( ApiException $e ) {
+			$this->assertSame( 'payment_session_not_cancellable', $e->error_code() );
 		}
 	}
 

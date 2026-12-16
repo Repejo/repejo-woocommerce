@@ -56,7 +56,7 @@ add_filter(
 			return $reply( 201, array( 'domain' => json_decode( (string) $args['body'], true )['domain'] ?? '' ) );
 		}
 
-		return $reply( 404, array( 'error' => array( 'code' => 'not_found' ) ) );
+		return $reply( 404, array( 'error' => 'not_found' ) );
 	},
 	10,
 	3

@@ -105,8 +105,8 @@ final class Client {
 		}
 
 		$code = 'http_error';
-		if ( is_array( $decoded ) && isset( $decoded['error']['code'] ) && is_string( $decoded['error']['code'] ) ) {
-			$code = $decoded['error']['code'];
+		if ( is_array( $decoded ) && isset( $decoded['error'] ) && is_string( $decoded['error'] ) ) {
+			$code = $decoded['error'];
 		}
 
 		throw new ApiException( $status, $code );
