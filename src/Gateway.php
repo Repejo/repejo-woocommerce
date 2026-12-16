@@ -205,7 +205,7 @@ final class Gateway extends \WC_Payment_Gateway {
 		// The element itself is rendered once, outside #payment, and laid
 		// over this slot: WooCommerce replaces #payment on every
 		// update_order_review, which would destroy an element inside it.
-		echo '<div id="repejo-slot" class="repejo-slot"></div>';
+		echo '<div id="repejo-slot" class="repejo-slot">' . Element::focus_guard( 'slot' ) . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 	}
 
 	/**

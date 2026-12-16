@@ -46,7 +46,9 @@ final class ClassicCheckout {
 		$currency = get_woocommerce_currency();
 
 		echo '<div id="repejo-home" class="repejo-home">';
+		echo Element::focus_guard( 'start' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		Element::render( $total, $currency );
+		echo Element::focus_guard( 'end' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		echo '</div>';
 		echo Element::amount_html( $total, $currency ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 	}

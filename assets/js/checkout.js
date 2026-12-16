@@ -123,6 +123,97 @@
 		};
 	}
 
+	var TABBABLE = 'a[href], button, input, select, textarea, iframe, [tabindex]';
+
+	function isTabbable(el) {
+		if (el.disabled || el.tabIndex < 0 || el.closest('[inert]')) return false;
+		if (el.type === 'hidden') return false;
+		if (el.type === 'radio' && !el.checked && el.name) {
+			var group = (el.form || document).querySelectorAll('input[type="radio"][name="' + el.name + '"]');
+			for (var i = 0; i < group.length; i++) if (group[i].checked) return false;
+		}
+		var rect = el.getBoundingClientRect();
+		// A collapsed Stripe iframe (no wallet, card not chosen) holds no stop.
+		if (el.tagName === 'IFRAME' && (rect.width < 20 || rect.height < 20)) return false;
+		return el.getClientRects().length > 0 && window.getComputedStyle(el).visibility !== 'hidden';
+	}
+
+	// Tab stops in composed order: open shadow roots and the light-DOM
+	// children slotted into them (the Stripe iframes) included.
+	function composedTabbables(root, out) {
+		var children = root.shadowRoot ? root.shadowRoot.children : root.children;
+		for (var i = 0; i < children.length; i++) {
+			var child = children[i];
+			if (child.tagName === 'SLOT') {
+				child.assignedElements({ flatten: true }).forEach(function (assigned) {
+					if (assigned.matches(TABBABLE) && isTabbable(assigned)) out.push(assigned);
+					composedTabbables(assigned, out);
+				});
+				continue;
+			}
+			if (child.matches(TABBABLE) && isTabbable(child)) out.push(child);
+			composedTabbables(child, out);
+		}
+		return out;
+	}
+
+	function documentTabbables() {
+		return Array.prototype.filter.call(document.querySelectorAll(TABBABLE), function (el) {
+			return !el.classList.contains('repejo-focus-guard') && !el.closest('#repejo-home') && isTabbable(el);
+		});
+	}
+
+	function tabbableNextTo(anchor, after) {
+		var list = documentTabbables();
+		var found = null;
+		for (var i = 0; i < list.length; i++) {
+			var following = anchor.compareDocumentPosition(list[i]) & Node.DOCUMENT_POSITION_FOLLOWING;
+			if (after && following) return list[i];
+			if (!after && !following) found = list[i];
+		}
+		return found;
+	}
+
+	function focusInside(el, last) {
+		var stops = composedTabbables(el, []);
+		var target = last ? stops[stops.length - 1] : stops[0];
+		if (target) target.focus();
+		return !!target;
+	}
+
+	// The element sits after #payment in the DOM but is shown in
+	// #repejo-slot. Guards make Tab follow the screen: the slot's guard jumps
+	// into the element, the element's guards jump back to the slot's
+	// neighbours, and coming from elsewhere they skip the element.
+	function bindFocusGuards() {
+		// Focus leaving a cross-origin iframe has no relatedTarget.
+		var lastFocus = null;
+		document.addEventListener('focusin', function (event) {
+			var guard = event.target;
+			var previous = lastFocus;
+			lastFocus = guard;
+			if (!guard.classList || !guard.classList.contains('repejo-focus-guard')) return;
+			var home = document.getElementById('repejo-home');
+			var element = R.find();
+			var slotGuard = document.querySelector('#repejo-slot .repejo-focus-guard');
+			var from = event.relatedTarget || previous;
+			var fromElement = !!(from && home && home.contains(from));
+			var name = guard.getAttribute('data-repejo-guard');
+			var target = null;
+
+			if (name === 'slot') {
+				var backwards = !!(from && slotGuard && slotGuard.compareDocumentPosition(from) & Node.DOCUMENT_POSITION_FOLLOWING && !fromElement);
+				if (element && focusInside(element, backwards)) return;
+				target = tabbableNextTo(guard, !backwards);
+			} else if (name === 'start') {
+				target = fromElement && slotGuard ? tabbableNextTo(slotGuard, false) : tabbableNextTo(home, true);
+			} else if (name === 'end') {
+				target = fromElement && slotGuard ? tabbableNextTo(slotGuard, true) : tabbableNextTo(home, false);
+			}
+			if (target) target.focus();
+		});
+	}
+
 	function initCheckout() {
 		var $form = $('form.checkout');
 		var validated = false;
@@ -140,6 +231,7 @@
 			}
 
 			if (!slot || !selected() || slot.offsetParent === null) {
+				home.inert = true;
 				home.classList.add('repejo-home--hidden');
 				home.style.left = '';
 				home.style.top = '';
@@ -149,6 +241,7 @@
 
 			var base = review.getBoundingClientRect();
 			var rect = slot.getBoundingClientRect();
+			home.inert = false;
 			home.classList.remove('repejo-home--hidden');
 			home.style.left = rect.left - base.left - review.clientLeft + 'px';
 			home.style.top = rect.top - base.top - review.clientTop + 'px';
@@ -263,6 +356,7 @@
 			if (returnUrl) failPayment($form, detail);
 		});
 
+		bindFocusGuards();
 		syncAmount();
 		syncCompany();
 		schedule();

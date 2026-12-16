@@ -150,6 +150,12 @@ Därför ritas `<repejo-payment>` en gång utanför `#payment`
 plats (`#repejo-slot`) i betalsättet. Beloppet kommer som ett
 checkout-fragment (`#repejo-amount`).
 
+Att flytta elementet in i `#repejo-slot` skulle ladda om Stripes iframes. I
+stället styr osynliga fokusstopp (`.repejo-focus-guard`) tabbordningen så att
+den följer skärmen: Tab från Repejo-valet går in i betalformuläret, Tab ut ur
+formuläret går till det som står under det i `#payment`, och Shift-Tab går
+samma väg tillbaka. När ett annat betalsätt är valt är formuläret `inert`.
+
 När köparen klickar på köpknappen kontrollerar skriptet formuläret
 (`validate()`), skickar kassan, och servern skapar ordern och en betalsession i
 Repejo. Svaret pekar på `#repejo-pay`, så sidan ligger kvar medan skriptet
