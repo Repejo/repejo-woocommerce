@@ -22,6 +22,8 @@ final class Meta {
 	public const SESSION_TOKEN       = '_repejo_session_token';
 	public const SHORT_CODE          = '_repejo_short_code';
 	public const SESSION_IDS         = '_repejo_session_ids';
+	public const PAID_SESSION_ID     = '_repejo_paid_session_id';
+	public const DOUBLE_PAID_IDS     = '_repejo_double_paid_session_ids';
 	public const RECEIVABLE_ID       = '_repejo_receivable_id';
 	public const PAYMENT_METHOD      = '_repejo_payment_method';
 	public const EVENT_IDS           = '_repejo_event_ids';
@@ -32,7 +34,14 @@ final class Meta {
 	 * @return string[]
 	 */
 	public static function session_ids( \WC_Order $order ): array {
-		$ids = $order->get_meta( self::SESSION_IDS );
+		return self::ids( $order, self::SESSION_IDS );
+	}
+
+	/**
+	 * @return string[]
+	 */
+	public static function ids( \WC_Order $order, string $key ): array {
+		$ids = $order->get_meta( $key );
 
 		return is_array( $ids ) ? array_values( array_filter( $ids, 'is_string' ) ) : array();
 	}

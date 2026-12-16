@@ -46,7 +46,9 @@ final class EventMapper {
 			return Decision::ignore( 'session not created for this order' );
 		}
 		if ( $order->paid || 'refunded' === $order->status ) {
-			return Decision::ignore( 'order already paid' );
+			$paid_by = '' !== $order->paid_session_id ? $order->paid_session_id : $order->current_session_id;
+
+			return $session_id === $paid_by ? Decision::ignore( 'order already paid' ) : Decision::double_payment( $session_id );
 		}
 
 		$mismatch = self::amount_mismatch( $data, $order );
@@ -61,7 +63,8 @@ final class EventMapper {
 				sprintf( 'Betalning mottagen efter att ordern avbrutits (session %s, betalsätt %s). Kontrollera att varorna finns kvar.', $session_id, '' === $method ? 'okänt' : $method ),
 				self::string( $data, 'transaction_id' ),
 				self::string( $data, 'receivable_id' ),
-				$method
+				$method,
+				$session_id
 			);
 		}
 
@@ -69,7 +72,8 @@ final class EventMapper {
 			sprintf( 'Betalningen är genomförd i Repejo (session %s, betalsätt %s).', $session_id, '' === $method ? 'okänt' : $method ),
 			self::string( $data, 'transaction_id' ),
 			self::string( $data, 'receivable_id' ),
-			$method
+			$method,
+			$session_id
 		);
 	}
 

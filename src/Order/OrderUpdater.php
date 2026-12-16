@@ -26,7 +26,8 @@ final class OrderUpdater {
 			(string) $order->get_currency(),
 			(string) $order->get_meta( Meta::RECEIVABLE_ID ),
 			(string) $order->get_meta( Meta::SESSION_ID ),
-			Meta::session_ids( $order )
+			Meta::session_ids( $order ),
+			(string) $order->get_meta( Meta::PAID_SESSION_ID )
 		);
 	}
 
@@ -40,6 +41,9 @@ final class OrderUpdater {
 
 		switch ( $decision->action ) {
 			case Decision::COMPLETE:
+				if ( '' !== $decision->session_id ) {
+					$order->update_meta_data( Meta::PAID_SESSION_ID, $decision->session_id );
+				}
 				$order->add_order_note( $decision->message );
 				$order->payment_complete( $decision->transaction_id );
 				if ( $decision->after_cancel ) {
@@ -61,10 +65,31 @@ final class OrderUpdater {
 			case Decision::NOTE:
 				$order->add_order_note( $decision->message );
 				break;
+			case Decision::DOUBLE_PAYMENT:
+				$double = Meta::ids( $order, Meta::DOUBLE_PAID_IDS );
+				if ( in_array( $decision->session_id, $double, true ) ) {
+					break;
+				}
+				$double[] = $decision->session_id;
+				$order->update_meta_data( Meta::DOUBLE_PAID_IDS, $double );
+				$order->add_order_note( $decision->message );
+				self::email_admin( $order, $decision->message );
+				break;
 			case Decision::IGNORE:
 				break;
 		}
 
 		$order->save();
+	}
+
+	private static function email_admin( \WC_Order $order, string $message ): void {
+		/* translators: %s: order number */
+		$subject = sprintf( __( 'Dubbelbetalning på order %s', 'repejo-woocommerce' ), $order->get_order_number() );
+		$mailer  = WC()->mailer();
+		$body    = $mailer->wrap_message(
+			$subject,
+			'<p>' . esc_html( $message ) . '</p><p><a href="' . esc_url( $order->get_edit_order_url() ) . '">' . esc_html__( 'Visa ordern', 'repejo-woocommerce' ) . '</a></p>'
+		);
+		$mailer->send( (string) get_option( 'admin_email' ), $subject, $body );
 	}
 }

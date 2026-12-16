@@ -22,6 +22,8 @@ final class Decision {
 	public const REFUNDED = 'refunded';
 	public const NOTE     = 'note';
 
+	public const DOUBLE_PAYMENT = 'double_payment';
+
 	/** @var string */
 	public $action;
 
@@ -36,6 +38,9 @@ final class Decision {
 
 	/** @var string */
 	public $payment_method;
+
+	/** @var string The session that paid, or that paid a second time. */
+	public $session_id = '';
 
 	/** @var bool The payment arrived after the order was cancelled or failed, so stock must be reduced again. */
 	public $after_cancel = false;
@@ -52,13 +57,29 @@ final class Decision {
 		return new self( self::IGNORE, $reason );
 	}
 
-	public static function complete( string $note, string $transaction_id, string $receivable_id, string $payment_method ): self {
-		return new self( self::COMPLETE, $note, $transaction_id, $receivable_id, $payment_method );
+	public static function complete( string $note, string $transaction_id, string $receivable_id, string $payment_method, string $session_id = '' ): self {
+		$decision             = new self( self::COMPLETE, $note, $transaction_id, $receivable_id, $payment_method );
+		$decision->session_id = $session_id;
+
+		return $decision;
 	}
 
-	public static function complete_after_cancel( string $note, string $transaction_id, string $receivable_id, string $payment_method ): self {
-		$decision               = new self( self::COMPLETE, $note, $transaction_id, $receivable_id, $payment_method );
+	public static function complete_after_cancel( string $note, string $transaction_id, string $receivable_id, string $payment_method, string $session_id ): self {
+		$decision               = self::complete( $note, $transaction_id, $receivable_id, $payment_method, $session_id );
 		$decision->after_cancel = true;
+
+		return $decision;
+	}
+
+	/**
+	 * Another session of an order already paid succeeded: the buyer paid twice.
+	 */
+	public static function double_payment( string $session_id ): self {
+		$decision             = new self(
+			self::DOUBLE_PAYMENT,
+			sprintf( 'Dubbelbetalning: betalsession %s betalades också. Kreditera den i Repejo.', $session_id )
+		);
+		$decision->session_id = $session_id;
 
 		return $decision;
 	}

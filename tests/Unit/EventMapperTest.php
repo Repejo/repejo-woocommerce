@@ -18,11 +18,12 @@ final class EventMapperTest extends TestCase {
 				'receivable_id' => '',
 				'current'       => 'pls_2',
 				'sessions'      => array( 'pls_1', 'pls_2' ),
+				'paid_session'  => '',
 			),
 			$overrides
 		);
 
-		return new OrderState( $status, $values['paid'], 36500, 'SEK', $values['receivable_id'], $values['current'], $values['sessions'] );
+		return new OrderState( $status, $values['paid'], 36500, 'SEK', $values['receivable_id'], $values['current'], $values['sessions'], $values['paid_session'] );
 	}
 
 	private function succeeded( array $overrides = array() ): array {
@@ -66,6 +67,39 @@ final class EventMapperTest extends TestCase {
 		$decision = EventMapper::decide( 'payment_session.succeeded', $this->succeeded(), $this->order( 'processing' ) );
 
 		$this->assertSame( Decision::IGNORE, $decision->action );
+	}
+
+	public function test_succeeded_records_the_session_that_paid(): void {
+		$this->assertSame( 'pls_2', EventMapper::decide( 'payment_session.succeeded', $this->succeeded(), $this->order() )->session_id );
+	}
+
+	public function test_succeeded_again_for_the_session_that_paid_is_ignored(): void {
+		$order    = $this->order( 'processing', array( 'paid_session' => 'pls_1' ) );
+		$decision = EventMapper::decide( 'payment_session.succeeded', $this->succeeded( array( 'id' => 'pls_1' ) ), $order );
+
+		$this->assertSame( Decision::IGNORE, $decision->action );
+	}
+
+	public function test_another_session_succeeding_on_a_paid_order_is_a_double_payment(): void {
+		$order    = $this->order( 'processing', array( 'paid_session' => 'pls_2' ) );
+		$decision = EventMapper::decide( 'payment_session.succeeded', $this->succeeded( array( 'id' => 'pls_1' ) ), $order );
+
+		$this->assertSame( Decision::DOUBLE_PAYMENT, $decision->action );
+		$this->assertSame( 'pls_1', $decision->session_id );
+		$this->assertSame( 'Dubbelbetalning: betalsession pls_1 betalades också. Kreditera den i Repejo.', $decision->message );
+	}
+
+	public function test_without_a_recorded_paying_session_the_latest_session_paid(): void {
+		$order = $this->order( 'processing' );
+
+		$this->assertSame( Decision::DOUBLE_PAYMENT, EventMapper::decide( 'payment_session.succeeded', $this->succeeded( array( 'id' => 'pls_1' ) ), $order )->action );
+		$this->assertSame( Decision::IGNORE, EventMapper::decide( 'payment_session.succeeded', $this->succeeded( array( 'id' => 'pls_2' ) ), $order )->action );
+	}
+
+	public function test_a_session_succeeding_on_a_refunded_order_is_a_double_payment(): void {
+		$order = $this->order( 'refunded', array( 'paid_session' => 'pls_2' ) );
+
+		$this->assertSame( Decision::DOUBLE_PAYMENT, EventMapper::decide( 'payment_session.succeeded', $this->succeeded( array( 'id' => 'pls_1' ) ), $order )->action );
 	}
 
 	/**

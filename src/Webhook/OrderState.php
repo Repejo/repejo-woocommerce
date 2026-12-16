@@ -36,8 +36,12 @@ final class OrderState {
 	/** @var string[] Every session created for the order. */
 	public $session_ids;
 
+	/** @var string The session that paid the order, empty if not recorded. */
+	public $paid_session_id;
+
 	/**
-	 * @param string[] $session_ids Every session created for the order.
+	 * @param string[] $session_ids     Every session created for the order.
+	 * @param string   $paid_session_id The session that paid the order, empty if not recorded.
 	 */
 	public function __construct(
 		string $status,
@@ -46,7 +50,8 @@ final class OrderState {
 		string $currency,
 		string $receivable_id,
 		string $current_session_id,
-		array $session_ids
+		array $session_ids,
+		string $paid_session_id = ''
 	) {
 		$this->status             = $status;
 		$this->paid               = $paid;
@@ -55,5 +60,6 @@ final class OrderState {
 		$this->receivable_id      = $receivable_id;
 		$this->current_session_id = $current_session_id;
 		$this->session_ids        = $session_ids;
+		$this->paid_session_id    = $paid_session_id;
 	}
 }

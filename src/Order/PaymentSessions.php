@@ -34,8 +34,8 @@ final class PaymentSessions {
 
 	/**
 	 * Starts a new payment attempt for the order. Returns what the browser
-	 * needs to call pay(), or null when an earlier attempt already paid or is
-	 * being paid, so the buyer goes straight to the order-received page.
+	 * needs to call pay(), or null when an earlier attempt already paid, so
+	 * the buyer goes straight to the order-received page.
 	 *
 	 * @return array{sessionToken: string, shortCode: string, returnUrl: string}|null
 	 * @throws PaymentError With a message for the buyer.
@@ -134,7 +134,9 @@ final class PaymentSessions {
 
 	/**
 	 * Cancels the session of the previous attempt so the buyer cannot pay
-	 * twice. Returns false when that session is already paid or being paid.
+	 * twice. Returns false when that session is already paid.
+	 *
+	 * @throws PaymentError When that session may still be paid.
 	 */
 	private function end_previous_attempt( \WC_Order $order ): bool {
 		$previous = (string) $order->get_meta( Meta::SESSION_ID );
@@ -160,9 +162,20 @@ final class PaymentSessions {
 
 		$order->update_meta_data( Meta::SESSION_ID, $previous );
 		$order->save();
-		$status = $this->sync( $order );
 
-		return ! in_array( $status, array( 'succeeded', 'processing', 'awaiting_payment' ), true );
+		switch ( PreviousAttempt::after_refused_cancel( $this->sync( $order ) ) ) {
+			case PreviousAttempt::PAID:
+				return false;
+			case PreviousAttempt::NEW_ATTEMPT:
+				$order->update_meta_data( Meta::SESSION_ID, '' );
+				$order->save();
+				return true;
+			case PreviousAttempt::WAIT:
+				Log::info( sprintf( 'Order %d: payment session %s is being paid; no new session started.', $order->get_id(), $previous ) );
+				throw new PaymentError( __( 'Din betalning behandlas. Vänta en stund. Du får en bekräftelse via e-post när den är klar.', 'repejo-woocommerce' ) );
+		}
+
+		return false;
 	}
 
 	private static function buyer_message( ApiException $e ): string {
