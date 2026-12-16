@@ -164,7 +164,6 @@ final class PaymentSessions {
 		} catch ( ApiException $e ) {
 			if ( 'payment_session_not_cancellable' !== $e->error_code() ) {
 				Log::warning( sprintf( 'Order %d: cancelling payment session %s failed: %s', $order->get_id(), $previous, $e->getMessage() ) );
-				return true;
 			}
 		}
 

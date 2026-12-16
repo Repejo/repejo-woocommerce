@@ -1,7 +1,8 @@
 <?php
 /**
- * What a new payment attempt does when Repejo refused to cancel the previous
- * session (409 payment_session_not_cancellable), given that session's status.
+ * What a new payment attempt does when Repejo did not cancel the previous
+ * session (409 payment_session_not_cancellable or any other error), given
+ * that session's status.
  *
  * @package Repejo\WooCommerce
  */
