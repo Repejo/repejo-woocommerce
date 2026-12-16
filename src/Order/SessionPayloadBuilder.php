@@ -153,7 +153,11 @@ final class SessionPayloadBuilder {
 			$payer['organisation_number'] = $order->organisation_number;
 			$payer['invoice_email']       = $b['email'];
 			$payer['invoice_reference']   = trim( $b['first_name'] . ' ' . $b['last_name'] );
-			$payer['invoice_address']     = $address;
+			$payer['invoice_address']     = array(
+				'street' => $address['street'],
+				'zip'    => $address['zip'],
+				'city'   => $address['city'],
+			);
 		}
 
 		return $payer;

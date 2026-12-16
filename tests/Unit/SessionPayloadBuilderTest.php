@@ -182,10 +182,9 @@ final class SessionPayloadBuilderTest extends TestCase {
 		$this->assertSame( 'Anna Andersson', $payer['invoice_reference'] );
 		$this->assertSame(
 			array(
-				'street'  => 'Storgatan 1 lgh 1101',
-				'zip'     => '11122',
-				'city'    => 'Stockholm',
-				'country' => 'SE',
+				'street' => 'Storgatan 1 lgh 1101',
+				'zip'    => '11122',
+				'city'   => 'Stockholm',
 			),
 			$payer['invoice_address']
 		);
