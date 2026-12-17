@@ -40,7 +40,7 @@ final class BuyerMessage {
 			case 'payer_invoice_email_required':
 				return self::field( 'billing_email', __( 'Ange en e-postadress för fakturan.', 'repejo-woocommerce' ) );
 			case 'invalid_payer_organisation_number':
-				return self::field( 'repejo_organisation_number', __( 'Organisationsnumret är inte giltigt. Skriv det som NNNNNN-NNNN.', 'repejo-woocommerce' ) );
+				return self::field( 'repejo_organisation_number', __( 'Kontrollera organisationsnumret.', 'repejo-woocommerce' ) );
 			case 'payer_organisation_number_required':
 				return self::field( 'repejo_organisation_number', __( 'Fyll i organisationsnummer.', 'repejo-woocommerce' ) );
 			case 'payer_company_name_required':

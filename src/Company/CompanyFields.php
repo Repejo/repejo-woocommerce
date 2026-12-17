@@ -82,8 +82,10 @@ final class CompanyFields {
 		$number = (string) ( $data[ self::ORGANISATION_NUMBER ] ?? '' );
 		if ( '' === trim( $number ) ) {
 			$errors->add( 'validation', __( 'Fyll i organisationsnummer.', 'repejo-woocommerce' ), array( 'id' => self::ORGANISATION_NUMBER ) );
-		} elseif ( ! OrganisationNumber::is_valid( $number ) ) {
+		} elseif ( OrganisationNumber::WRONG_FORMAT === OrganisationNumber::problem( $number ) ) {
 			$errors->add( 'validation', __( 'Organisationsnumret är inte giltigt. Skriv det som NNNNNN-NNNN.', 'repejo-woocommerce' ), array( 'id' => self::ORGANISATION_NUMBER ) );
+		} elseif ( OrganisationNumber::WRONG_CHECK_DIGIT === OrganisationNumber::problem( $number ) ) {
+			$errors->add( 'validation', __( 'Organisationsnumret finns inte. Kontrollera att siffrorna stämmer.', 'repejo-woocommerce' ), array( 'id' => self::ORGANISATION_NUMBER ) );
 		}
 	}
 

@@ -119,8 +119,15 @@ msgid "Fyll i organisationsnummer."
 msgstr ""
 
 #: src/Company/CompanyFields.php:86
-#: src/Order/BuyerMessage.php:43
 msgid "Organisationsnumret är inte giltigt. Skriv det som NNNNNN-NNNN."
+msgstr ""
+
+#: src/Company/CompanyFields.php:88
+msgid "Organisationsnumret finns inte. Kontrollera att siffrorna stämmer."
+msgstr ""
+
+#: src/Order/BuyerMessage.php:43
+msgid "Kontrollera organisationsnumret."
 msgstr ""
 
 #: src/Company/CompanyFields.php:116

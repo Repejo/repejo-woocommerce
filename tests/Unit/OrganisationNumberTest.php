@@ -29,6 +29,13 @@ final class OrganisationNumberTest extends TestCase {
 		);
 	}
 
+	public function test_tells_a_wrong_check_digit_from_a_wrong_format(): void {
+		$this->assertSame( OrganisationNumber::WRONG_CHECK_DIGIT, OrganisationNumber::problem( '556016-0681' ) );
+		$this->assertSame( OrganisationNumber::WRONG_FORMAT, OrganisationNumber::problem( '556016-068' ) );
+		$this->assertSame( OrganisationNumber::WRONG_FORMAT, OrganisationNumber::problem( '55601A-0680' ) );
+		$this->assertNull( OrganisationNumber::problem( '556016-0680' ) );
+	}
+
 	/**
 	 * @dataProvider invalid_numbers
 	 */

@@ -34,6 +34,22 @@ final class OrganisationNumber {
 		return $m[1] . '-' . $m[2];
 	}
 
+	public const WRONG_FORMAT = 'wrong_format';
+
+	public const WRONG_CHECK_DIGIT = 'wrong_check_digit';
+
+	/**
+	 * Why the input is not a valid organisationsnummer, or null when it is.
+	 */
+	public static function problem( string $input ): ?string {
+		$compact = preg_replace( '/\s+/', '', $input );
+		if ( ! is_string( $compact ) || ! preg_match( '/^(\d{6})-?(\d{4})$/', $compact ) ) {
+			return self::WRONG_FORMAT;
+		}
+
+		return null === self::normalize( $input ) ? self::WRONG_CHECK_DIGIT : null;
+	}
+
 	public static function is_valid( string $input ): bool {
 		return null !== self::normalize( $input );
 	}

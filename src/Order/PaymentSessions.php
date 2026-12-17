@@ -67,15 +67,18 @@ final class PaymentSessions {
 		try {
 			$session = $this->client->create_session( $payload, AttemptKey::key( $order->get_order_key(), $attempt ) );
 		} catch ( ApiException $e ) {
-			$buyer = BuyerMessage::for_error( $e->error_code() );
-			Log::error(
-				sprintf(
-					'Order %d: creating a payment session failed: %s%s',
-					$order->get_id(),
-					$e->getMessage(),
-					$buyer['shop_error'] ? '. The plugin sent an order Repejo does not accept; check the order lines and the plugin version.' : ''
-				)
+			$buyer   = BuyerMessage::for_error( $e->error_code() );
+			$message = sprintf(
+				'Order %d: creating a payment session failed: %s%s',
+				$order->get_id(),
+				$e->getMessage(),
+				$buyer['shop_error'] ? '. The plugin sent an order Repejo does not accept; check the order lines and the plugin version.' : ''
 			);
+			if ( '' === $buyer['field'] ) {
+				Log::error( $message );
+			} else {
+				Log::warning( $message );
+			}
 			throw new PaymentError( $buyer['message'], $buyer['field'] );
 		}
 

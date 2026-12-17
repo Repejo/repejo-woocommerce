@@ -25,7 +25,7 @@ final class BuyerMessageTest extends TestCase {
 			'email'                        => array( 'invalid_payer_email', 'billing_email', 'Ange en giltig e-postadress.' ),
 			'invoice email'                => array( 'invalid_payer_invoice_email', 'billing_email', 'Ange en giltig e-postadress för fakturan.' ),
 			'missing invoice email'        => array( 'payer_invoice_email_required', 'billing_email', 'Ange en e-postadress för fakturan.' ),
-			'organisation number'          => array( 'invalid_payer_organisation_number', 'repejo_organisation_number', 'Organisationsnumret är inte giltigt. Skriv det som NNNNNN-NNNN.' ),
+			'organisation number'          => array( 'invalid_payer_organisation_number', 'repejo_organisation_number', 'Kontrollera organisationsnumret.' ),
 			'missing organisation number'  => array( 'payer_organisation_number_required', 'repejo_organisation_number', 'Fyll i organisationsnummer.' ),
 			'missing company name'         => array( 'payer_company_name_required', 'billing_company', 'Fyll i företagsnamn.' ),
 		);
