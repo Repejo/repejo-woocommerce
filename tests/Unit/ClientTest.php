@@ -104,4 +104,32 @@ final class ClientTest extends TestCase {
 		$this->assertSame( 'https://app.repejo.se/api/v1/wallet_domains', $transport->requests[0]['url'] );
 		$this->assertSame( '{"domain":"example.se"}', $transport->requests[0]['body'] );
 	}
+
+	public function test_lookup_address_posts_the_checkout_and_the_personnummer(): void {
+		$transport = $this->transport(
+			array(
+				'status' => 200,
+				'body'   => '{"first_name":"Anders","last_name":"Svensson","street":"Sveavägen 3 D lgh 1402","postal_code":"11153","city":"Stockholm"}',
+			)
+		);
+
+		$address = ( new Client( $transport, 'https://test.repejo.se', 'secret-token' ) )->lookup_address( 'chk_1', '19900425-2392' );
+
+		$this->assertSame( 'Anders', $address['first_name'] );
+		$this->assertSame( array( 'POST', 'https://test.repejo.se/api/v1/address_lookup' ), array( $transport->requests[0]['method'], $transport->requests[0]['url'] ) );
+		$this->assertSame( '{"checkout_id":"chk_1","personal_identity_number":"19900425-2392"}', $transport->requests[0]['body'] );
+	}
+
+	public function test_lookup_address_raises_the_api_error_code_without_the_number(): void {
+		$client = new Client( $this->transport( array( 'status' => 404, 'body' => '{"error":"person_not_found"}' ) ), 'https://app.repejo.se', 't' );
+
+		try {
+			$client->lookup_address( 'chk_1', '19990909-9997' );
+			$this->fail( 'expected ApiException' );
+		} catch ( ApiException $e ) {
+			$this->assertSame( 404, $e->status() );
+			$this->assertSame( 'person_not_found', $e->error_code() );
+			$this->assertStringNotContainsString( '19990909', $e->getMessage() );
+		}
+	}
 }

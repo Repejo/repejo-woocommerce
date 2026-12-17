@@ -39,6 +39,7 @@ final class Plugin {
 		( new Admin() )->register();
 		( new Checkout\ClassicCheckout() )->register();
 		( new Company\CompanyFields() )->register();
+		( new Address\AddressLookup() )->register();
 		( new Webhook\WebhookController() )->register();
 		( new ThankYou() )->register();
 	}
