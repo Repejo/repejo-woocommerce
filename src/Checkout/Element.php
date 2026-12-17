@@ -21,15 +21,28 @@ final class Element {
 	/**
 	 * @param string $total    Amount in major units as WooCommerce stores it.
 	 * @param string $currency ISO currency code.
+	 * @param string $method   The method the element is locked to: card, swish or invoice.
 	 */
-	public static function render( string $total, string $currency ): void {
-		printf(
-			'<repejo-payment checkout="%s" host="%s" amount="%s" currency="%s" locale="%s"></repejo-payment>',
-			esc_attr( Settings::get( 'short_code' ) ),
-			esc_attr( Settings::base_url() ),
-			esc_attr( Money::format( Money::to_minor( $total ) ) ),
+	public static function render( string $total, string $currency, string $method ): void {
+		echo self::html( // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+			Settings::get( 'short_code' ),
+			Settings::base_url(),
+			Money::format( Money::to_minor( $total ) ),
+			$currency,
+			self::locale(),
+			$method
+		);
+	}
+
+	public static function html( string $short_code, string $host, string $amount, string $currency, string $locale, string $method ): string {
+		return sprintf(
+			'<repejo-payment checkout="%s" host="%s" amount="%s" currency="%s" locale="%s" method="%s"></repejo-payment>',
+			esc_attr( $short_code ),
+			esc_attr( $host ),
+			esc_attr( $amount ),
 			esc_attr( $currency ),
-			esc_attr( self::locale() )
+			esc_attr( $locale ),
+			esc_attr( $method )
 		);
 	}
 

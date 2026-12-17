@@ -111,7 +111,7 @@ final class WebhookController {
 			$orders = wc_get_orders(
 				array(
 					'limit'          => 1,
-					'payment_method' => Settings::GATEWAY_ID,
+					'payment_method' => array_values( Settings::GATEWAYS ),
 					'meta_query'     => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
 						array(
 							'key'   => Meta::RECEIVABLE_ID,
@@ -120,7 +120,7 @@ final class WebhookController {
 					),
 				)
 			);
-			if ( is_array( $orders ) && isset( $orders[0] ) && $orders[0] instanceof \WC_Order ) {
+			if ( is_array( $orders ) && isset( $orders[0] ) && $orders[0] instanceof \WC_Order && Settings::is_gateway( (string) $orders[0]->get_payment_method() ) ) {
 				return $orders[0];
 			}
 		}
@@ -132,7 +132,7 @@ final class WebhookController {
 		}
 
 		$order = wc_get_order( $order_id );
-		if ( ! $order instanceof \WC_Order || Settings::GATEWAY_ID !== $order->get_payment_method() ) {
+		if ( ! $order instanceof \WC_Order || ! Settings::is_gateway( (string) $order->get_payment_method() ) ) {
 			return null;
 		}
 

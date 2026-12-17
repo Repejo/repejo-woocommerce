@@ -31,10 +31,30 @@ final class ClassicCheckout {
 		add_action( 'wc_ajax_' . self::PAY_ORDER_AJAX, array( $this, 'pay_order' ) );
 	}
 
-	private function active(): bool {
+	/**
+	 * The ids of the Repejo gateways the checkout offers now.
+	 *
+	 * @return string[]
+	 */
+	private function available(): array {
 		$gateways = WC()->payment_gateways() ? WC()->payment_gateways()->get_available_payment_gateways() : array();
 
-		return isset( $gateways[ Settings::GATEWAY_ID ] );
+		return array_values( array_filter( array_keys( $gateways ), array( Settings::class, 'is_gateway' ) ) );
+	}
+
+	private function active(): bool {
+		return array() !== $this->available();
+	}
+
+	/**
+	 * The method the shared element starts with: the chosen gateway's, else
+	 * the first Repejo gateway's. checkout.js switches it with the choice.
+	 */
+	private function initial_method(): string {
+		$available = $this->available();
+		$chosen    = WC()->session ? (string) WC()->session->get( 'chosen_payment_method' ) : '';
+
+		return Settings::method_of( in_array( $chosen, $available, true ) ? $chosen : $available[0] );
 	}
 
 	public function render_element(): void {
@@ -47,7 +67,7 @@ final class ClassicCheckout {
 
 		echo '<div id="repejo-home" class="repejo-home">';
 		echo Element::focus_guard( 'start' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-		Element::render( $total, $currency );
+		Element::render( $total, $currency, $this->initial_method() );
 		echo Element::focus_guard( 'end' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		echo '</div>';
 		echo Element::amount_html( $total, $currency ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
@@ -85,7 +105,7 @@ final class ClassicCheckout {
 
 		$params = array(
 			'mode'    => $pay_page ? 'order_pay' : 'checkout',
-			'gateway' => Settings::GATEWAY_ID,
+			'gateways' => array_flip( Settings::GATEWAYS ),
 			'i18n'    => array(
 				'notLoaded'  => __( 'Betalningen kunde inte laddas. Ladda om sidan och försök igen.', 'repejo-woocommerce' ),
 				'payFailed'  => __( 'Betalningen genomfördes inte. Försök igen eller välj ett annat betalsätt.', 'repejo-woocommerce' ),
@@ -162,11 +182,12 @@ final class ClassicCheckout {
 	public function pay_order(): void {
 		check_ajax_referer( self::PAY_ORDER_AJAX, 'nonce' );
 
-		$order_id = isset( $_POST['order_id'] ) ? absint( $_POST['order_id'] ) : 0;
-		$key      = isset( $_POST['key'] ) ? sanitize_text_field( wp_unslash( $_POST['key'] ) ) : '';
-		$order    = wc_get_order( $order_id );
+		$order_id   = isset( $_POST['order_id'] ) ? absint( $_POST['order_id'] ) : 0;
+		$key        = isset( $_POST['key'] ) ? sanitize_text_field( wp_unslash( $_POST['key'] ) ) : '';
+		$gateway_id = isset( $_POST['payment_method'] ) ? sanitize_key( wp_unslash( $_POST['payment_method'] ) ) : '';
+		$order      = wc_get_order( $order_id );
 
-		if ( ! $order instanceof \WC_Order ) {
+		if ( ! $order instanceof \WC_Order || ! Settings::is_gateway( $gateway_id ) ) {
 			wp_send_json( array( 'result' => 'failure', 'message' => __( 'Ordern kan inte betalas.', 'repejo-woocommerce' ) ), 400 );
 		}
 		switch ( OrderPayAccess::check_order( $order, $key ) ) {
@@ -186,7 +207,7 @@ final class ClassicCheckout {
 		}
 
 		$gateways = WC()->payment_gateways()->payment_gateways();
-		$order->set_payment_method( $gateways[ Settings::GATEWAY_ID ] ?? Settings::GATEWAY_ID );
+		$order->set_payment_method( $gateways[ $gateway_id ] ?? $gateway_id );
 		$order->save();
 
 		try {

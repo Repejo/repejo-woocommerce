@@ -13,4 +13,6 @@ if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
 }
 
 delete_option( 'woocommerce_repejo_settings' );
+delete_option( 'woocommerce_repejo_swish_settings' );
+delete_option( 'woocommerce_repejo_invoice_settings' );
 delete_transient( 'repejo_wc_wallet_notice' );

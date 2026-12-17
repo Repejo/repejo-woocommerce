@@ -27,7 +27,7 @@ final class ThankYou {
 	 */
 	public function render( $order_id ): void {
 		$order = wc_get_order( $order_id );
-		if ( ! $order instanceof \WC_Order || Settings::GATEWAY_ID !== $order->get_payment_method() || $order->is_paid() ) {
+		if ( ! $order instanceof \WC_Order || ! Settings::is_gateway( (string) $order->get_payment_method() ) || $order->is_paid() ) {
 			return;
 		}
 
