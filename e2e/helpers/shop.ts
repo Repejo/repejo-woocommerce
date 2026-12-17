@@ -75,8 +75,21 @@ export class Buyer {
     await this.page.locator("#billing_phone").fill(billing.phone ?? "0701234567");
     await this.page.locator("#billing_email").fill(this.email);
     if (billing.company) await this.actAsCompany(billing.company);
-    await this.page.locator("#payment_method_repejo").check({ force: true });
+    await this.selectRepejo();
     await expect(this.method("card")).toBeVisible({ timeout: 30_000 });
+  }
+
+  /**
+   * WooCommerce re-renders the payment methods after each update_order_review,
+   * so a click during one is lost. Wait until the checkout is idle and retry.
+   */
+  async selectRepejo(): Promise<void> {
+    const radio = this.page.locator("#payment_method_repejo");
+    await expect(async () => {
+      await expect(this.page.locator(".woocommerce-checkout .blockUI")).toHaveCount(0);
+      await radio.check({ force: true, timeout: 2_000 });
+      await expect(radio).toBeChecked({ timeout: 1_000 });
+    }).toPass({ timeout: 30_000 });
   }
 
   async actAsCompany(company: { name: string; organisationNumber: string }): Promise<void> {

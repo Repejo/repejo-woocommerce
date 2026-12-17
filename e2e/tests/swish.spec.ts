@@ -70,7 +70,7 @@ test("Ingen dubbelbetalning", async ({ buyer, page }) => {
   const placed = await buyer.orderWithSession();
 
   await page.reload();
-  await page.locator("#payment_method_repejo").check({ force: true });
+  await buyer.selectRepejo();
   await buyer.method("swish_onetime").check();
   await buyer.placeOrder.click();
 

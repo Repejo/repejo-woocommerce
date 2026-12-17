@@ -9,15 +9,19 @@ export class BackOffice {
     readonly page: Page,
   ) {}
 
-  /** Logs in the way Repejo's own loginViaPost does: POST the CSRF token and the credentials. */
+  /**
+   * Logs in the way Repejo's own loginViaPost does: POST the CSRF token and the credentials.
+   * The token is read with a plain request: an open login LiveView would redirect to
+   * /dashboard once its socket sees the new session, racing the next navigation.
+   */
   static async open(browser: Browser): Promise<BackOffice> {
     const context = await browser.newContext({
       baseURL: env.repejoUrl,
       viewport: { width: 1400, height: 1000 },
     });
     const page = await context.newPage();
-    await page.goto("/users/log_in");
-    const csrf = await page.locator('input[name="_csrf_token"]').first().getAttribute("value");
+    const loginPage = await (await page.request.get("/users/log_in")).text();
+    const csrf = /name="_csrf_token"[^>]*value="([^"]+)"/.exec(loginPage)?.[1];
     const response = await page.request.post("/users/log_in", {
       form: { _csrf_token: csrf!, "user[email]": env.repejoEmail, "user[password]": env.repejoPassword },
       maxRedirects: 0,
