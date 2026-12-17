@@ -30,15 +30,7 @@
 				}, LOAD_TIMEOUT_MS);
 			}),
 		]).then(function () {
-			return settled(el);
-		});
-	}
-
-	// After setMethod the element picks its method in a follow-up render, so
-	// validate and pay wait until no render is pending.
-	function settled(el) {
-		return el.updateComplete.then(function (done) {
-			return done ? el : settled(el);
+			return el;
 		});
 	}
 
