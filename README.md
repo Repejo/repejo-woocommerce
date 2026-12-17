@@ -103,6 +103,29 @@ kontrollsiffra), och betalsättet **Faktura** visas i listan. Bockar köparen
 ur rutan försvinner Faktura igen. En order med faktura väntar (on-hold) tills
 fakturan är betald.
 
+### Hämta adress via personnummer
+
+Bocka i **Hämta adress via personnummer** för att låta köparen fylla i sin
+adress med personnumret. Det fungerar bara när butiken ligger i Sverige och
+Repejo har slagit på adressuppslaget för checkouten. Kontakta Repejo för det.
+
+Kassan får då fältet **Personnummer** med knappen **Hämta adress** överst bland
+faktureringsuppgifterna. Fältet är frivilligt. Adressen hämtas bara när köparen
+klickar på knappen eller trycker Enter.
+
+- Köparen ser namn och adress delvis dolda, till exempel `A****s S******n`.
+  Butiken skickar aldrig de riktiga uppgifterna till webbläsaren.
+- Adressfälten döljs. **Ändra adress** tar bort den hämtade adressen och visar
+  fälten igen.
+- När köparen betalar fyller butiken i den riktiga adressen på ordern. Har
+  köparen ändrat personnumret efter hämtningen används inte den hämtade
+  adressen.
+- Personnumret sparas inte på ordern.
+- En köpare kan hämta adresser 5 gånger per besök, och 20 gånger per timme från
+  samma IP-adress. Repejo har en egen gräns per organisation.
+- Går det inte att hämta adressen visas ett meddelande, och köparen fyller i
+  adressen själv.
+
 ### WP Rocket
 
 Betalformuläret slutar fungera om WP Rocket fördröjer dess skript. Under
@@ -144,6 +167,8 @@ När tillägget är installerat dyker nya versioner upp under **Tillägg** med e
 | `Admin` | Rutan om saknade inställningar och "Registrera domän för Apple Pay". |
 | `Checkout\ClassicCheckout` | Lägger `<repejo-payment>` i kassan och på sidan "Betala för order", beloppet som checkout-fragment och AJAX-anropet för "Betala för order". |
 | `Company\CompanyFields`, `Company\OrganisationNumber` | "Jag handlar som företag" och kontrollen av organisationsnumret. |
+| `Address\AddressLookup` | Fältet Personnummer, AJAX-anropen för att hämta och ta bort adressen och att fylla i den riktiga adressen när köparen betalar. |
+| `Address\FetchedAddress`, `Address\Mask`, `Address\LookupLimits`, `Address\LookupMessage` | Den hämtade adressen, de dolda tecknen, gränserna per besök och IP-adress och felmeddelandena (rena funktioner). |
 | `Order\SessionPayloadBuilder` | Ordern som anrop till `POST /api/v1/payment_session` (ren funktion). |
 | `Order\PaymentSessions` | Skapar betalsessionen, avbryter föregående försök och läser sessionens status. |
 | `Webhook\SignatureVerifier`, `Webhook\EventMapper` | Kontrollerar `Repejo-Signature` och bestämmer vad en händelse gör med ordern (rena funktioner). |

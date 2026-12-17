@@ -77,6 +77,23 @@ final class Client {
 	}
 
 	/**
+	 * The real name and address for a personnummer. Server-side only: never
+	 * send the answer to the browser.
+	 *
+	 * @return array<string, mixed>
+	 */
+	public function lookup_address( string $checkout_id, string $personal_identity_number ): array {
+		return $this->call(
+			'POST',
+			'/api/v1/address_lookup',
+			array(
+				'checkout_id'              => $checkout_id,
+				'personal_identity_number' => $personal_identity_number,
+			)
+		);
+	}
+
+	/**
 	 * @param array<string, mixed>|null $payload
 	 * @param array<string, string>     $extra_headers
 	 * @return array<string, mixed>

@@ -311,3 +311,59 @@ msgstr ""
 #: src/ThankYou.php:82
 msgid "Försök betala igen"
 msgstr ""
+
+#: src/Gateway.php:105
+msgid "Hämta adress via personnummer"
+msgstr ""
+
+#: src/Gateway.php:107
+msgid "Låt köparen hämta sin adress med personnummer"
+msgstr ""
+
+#: src/Gateway.php:108
+msgid "Visar fältet Personnummer med knappen Hämta adress i kassan när butiken ligger i Sverige. Slå också på Adresshämtning från SPAR för checkouten i Repejo."
+msgstr ""
+
+#: src/Address/AddressLookup.php:65
+msgid "Personnummer"
+msgstr ""
+
+#: src/Address/AddressLookup.php:66
+msgid "ÅÅÅÅMMDD-NNNN"
+msgstr ""
+
+#: src/Address/AddressLookup.php:91
+msgid "Hämta adress"
+msgstr ""
+
+#: src/Address/AddressLookup.php:92
+msgid "Ändra adress"
+msgstr ""
+
+#: src/Address/AddressLookup.php:116
+msgid "Skriv ditt personnummer först."
+msgstr ""
+
+#: src/Address/AddressLookup.php:117
+msgid "Hämtar adress …"
+msgstr ""
+
+#: src/Address/LookupMessage.php:24
+msgid "Personnumret är inte giltigt. Skriv det som ÅÅÅÅMMDD-NNNN."
+msgstr ""
+
+#: src/Address/LookupMessage.php:26
+msgid "Vi hittade ingen adress för personnumret. Fyll i adressen själv."
+msgstr ""
+
+#: src/Address/LookupMessage.php:28
+msgid "Du har hämtat adresser för många gånger. Fyll i adressen själv."
+msgstr ""
+
+#: src/Address/LookupMessage.php:30
+msgid "Det går inte att hämta fler adresser just nu. Fyll i adressen själv."
+msgstr ""
+
+#: src/Address/LookupMessage.php:33
+msgid "Adressen kunde inte hämtas just nu. Fyll i adressen själv."
+msgstr ""

@@ -81,6 +81,13 @@ final class CardGateway extends Gateway {
 					'title' => __( 'Apple Pay', 'repejo-woocommerce' ),
 					'type'  => 'repejo_wallet_domain',
 				),
+				'address_lookup'    => array(
+					'title'       => __( 'Hämta adress via personnummer', 'repejo-woocommerce' ),
+					'type'        => 'checkbox',
+					'label'       => __( 'Låt köparen hämta sin adress med personnummer', 'repejo-woocommerce' ),
+					'description' => __( 'Visar fältet Personnummer med knappen Hämta adress i kassan när butiken ligger i Sverige. Slå också på Adresshämtning från SPAR för checkouten i Repejo.', 'repejo-woocommerce' ),
+					'default'     => 'no',
+				),
 			)
 		);
 	}
