@@ -14,6 +14,16 @@
 	display: block;
 }
 
+body #payment div.payment_box.repejo-box-empty {
+	padding: 0;
+	margin: 0;
+	border: 0;
+}
+
+body #payment div.payment_box.repejo-box-empty::before {
+	display: none;
+}
+
 /* Above WooCommerce's blockUI overlay (z-index 1000 and up). */
 .repejo-paying {
 	position: relative;

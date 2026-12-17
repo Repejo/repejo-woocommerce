@@ -271,6 +271,14 @@
 
 			var height = home.offsetHeight + 'px';
 			if (slot.style.height !== height) slot.style.height = height;
+
+			var box = slot.closest('.payment_box');
+			if (box) {
+				var empty = home.offsetHeight === 0 && Array.prototype.every.call(box.children, function (child) {
+					return child === slot || child.offsetHeight === 0;
+				});
+				box.classList.toggle('repejo-box-empty', empty);
+			}
 		}
 
 		function syncMethod() {
