@@ -66,7 +66,11 @@ if [ "$($WP option get woocommerce_custom_orders_table_enabled)" != "yes" ]; the
 fi
 
 echo "Activating the plugin..."
+# While this transient is set, WooCommerce's setup wizard redirects and exits
+# on admin_init, which ends `wp plugin activate` silently with status 0.
+$WP transient delete _wc_activation_redirect >/dev/null
 $WP plugin activate repejo-woocommerce
+$WP plugin is-active repejo-woocommerce
 
 create_product() {
   local sku="$1" name="$2" price="$3"

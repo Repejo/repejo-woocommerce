@@ -42,6 +42,8 @@ jobs:
             --exclude 'bin' \
             --exclude 'dev' \
             --exclude 'tests' \
+            --exclude 'e2e' \
+            --exclude 'node_modules' \
             --exclude 'phpunit.xml.dist' \
             --exclude '.phpunit.result.cache' \
             --exclude 'shots' \
