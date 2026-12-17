@@ -2,10 +2,10 @@
 
 WordPress-tillägg som kopplar ihop WooCommerce med Repejo.
 
-Tillägget lägger till betalsättet **Repejo** i WooCommerce-kassan. Köparen
-betalar med kort, Swish, Apple Pay, Google Pay eller faktura i Repejos
-betalformulär direkt i kassan, och ordern markeras som betald när Repejo
-meddelar det.
+Tillägget lägger till tre betalsätt i WooCommerce-kassan: **Kort** (med Apple
+Pay och Google Pay när webbläsaren kan), **Swish** och **Faktura** (bara för
+företag). Köparen betalar i Repejos betalformulär direkt i kassan, och ordern
+markeras som betald när Repejo meddelar det.
 
 > **Status:** Fungerar med den klassiska kassan (kortkoden
 > `[woocommerce_checkout]`). Block-kassan stöds inte ännu, och tillägget
@@ -33,12 +33,20 @@ meddelar det.
 
 ## Inställningar
 
-Öppna **WooCommerce → Inställningar → Betalningar → Repejo**.
+Under **WooCommerce → Inställningar → Betalningar** finns tre betalsätt:
+**Repejo – kort**, **Repejo – Swish** och **Repejo – faktura**. Kopplingen
+till Repejo ställer du in en gång, under **Repejo – kort**. Swish och faktura
+har bara Aktivera, Namn i kassan och Beskrivning, och använder kortets
+koppling.
 
-| Inställning | Vad du fyller i |
+Aktivera bara de betalsätt som checkouten i Repejo erbjuder. Tillägget frågar
+inte Repejo om det; ett betalsätt som checkouten saknar visar "Betalsättet går
+inte att använda här" i kassan.
+
+| Inställning (Repejo – kort) | Vad du fyller i |
 | --- | --- |
 | Aktivera | Bocka i när resten är ifyllt. |
-| Namn i kassan | Namnet på betalsättet, till exempel "Kort, Swish eller faktura". |
+| Namn i kassan | Namnet på betalsättet, till exempel "Kort". |
 | Text på köpknappen | Till exempel "Betala". |
 | Miljö | **Produktion** (app.repejo.se) eller **Test** (test.repejo.se). |
 | API-nyckel | Skapa nyckeln i Repejo under **Inställningar → API-nycklar**. |
@@ -91,7 +99,9 @@ kassan.
 
 Kassan får en ruta **Jag handlar som företag**. När köparen bockar i den visas
 **Företagsnamn** och **Organisationsnummer** (NNNNNN-NNNN, kontrolleras med
-kontrollsiffra), och Repejo erbjuder faktura till företaget.
+kontrollsiffra), och betalsättet **Faktura** visas i listan. Bockar köparen
+ur rutan försvinner Faktura igen. En order med faktura väntar (on-hold) tills
+fakturan är betald.
 
 ### WP Rocket
 
@@ -128,8 +138,9 @@ När tillägget är installerat dyker nya versioner upp under **Tillägg** med e
 | `Dependencies` | Visar en felruta i wp-admin om WooCommerce saknas. |
 | `Compatibility` | Deklarerar stöd för HPOS (`custom_order_tables`) och att block-kassan (`cart_checkout_blocks`) inte stöds. |
 | `Updater` | Ett-klicks-uppdatering i wp-admin via GitHub Releases. |
-| `Gateway` | Betalsättet `repejo`: inställningar, `payment_fields()` och `process_payment()`. |
-| `Settings` | Läser inställningarna för de delar som körs utanför `Gateway`. |
+| `Gateway` | Det som de tre betalsätten delar: `is_available()`, `payment_fields()` och `process_payment()`. |
+| `Gateways\CardGateway`, `Gateways\SwishGateway`, `Gateways\InvoiceGateway` | Betalsätten `repejo` (kort, med kopplingens inställningar), `repejo_swish` och `repejo_invoice` (bara när köparen handlar som företag). |
+| `Settings` | Läser inställningarna för de delar som körs utanför `Gateway`, och vilket betalsätts-id som hör till vilken metod (`card`, `swish`, `invoice`). |
 | `Admin` | Rutan om saknade inställningar och "Registrera domän för Apple Pay". |
 | `Checkout\ClassicCheckout` | Lägger `<repejo-payment>` i kassan och på sidan "Betala för order", beloppet som checkout-fragment och AJAX-anropet för "Betala för order". |
 | `Company\CompanyFields`, `Company\OrganisationNumber` | "Jag handlar som företag" och kontrollen av organisationsnumret. |
@@ -147,10 +158,13 @@ WooCommerce byter ut betalsätten (`#payment`) varje gång kassan uppdateras,
 till exempel när köparen ändrar adress. Betalformuläret skulle då laddas om.
 Därför ritas `<repejo-payment>` en gång utanför `#payment`
 (`woocommerce_review_order_after_payment`) och läggs med CSS ovanpå en tom
-plats (`#repejo-slot`) i betalsättet. Beloppet kommer som ett
-checkout-fragment (`#repejo-amount`).
+plats (`.repejo-slot[data-repejo-gateway="<id>"]`) i det valda betalsättet.
+Elementets attribut `method` (`card`, `swish` eller `invoice`) följer det
+valda betalsättet, så elementet visar bara den metoden. Beloppet kommer som
+ett checkout-fragment (`#repejo-amount`). På sidan "Betala för order" har
+varje betalsätt ett eget element i sin plats.
 
-Att flytta elementet in i `#repejo-slot` skulle ladda om Stripes iframes. I
+Att flytta elementet in i platsen skulle ladda om Stripes iframes. I
 stället styr osynliga fokusstopp (`.repejo-focus-guard`) tabbordningen så att
 den följer skärmen: Tab från Repejo-valet går in i betalformuläret, Tab ut ur
 formuläret går till det som står under det i `#payment`, och Shift-Tab går
@@ -187,7 +201,7 @@ docker compose run --rm setup
 
 WordPress med WooCommerce körs då på <http://localhost:8081> (admin / admin),
 med butiken inställd på Sverige och SEK, den klassiska kassan, tre produkter
-(290, 25 och 50 kr), banköverföring som andra betalsätt och Repejo aktiverat
+(290, 25 och 50 kr), banköverföring som andra betalsätt och Repejos tre betalsätt aktiverade
 med utvecklingsvärden (webhook-hemlighet `dev-webhook-secret`). Port 8081 gör att
 miljön kan köras samtidigt som `repejo-wp-plugin` (8080). Källkoden är
 monterad i containern, så ändringar syns direkt.

@@ -88,7 +88,13 @@ $WP option update woocommerce_bacs_settings '{"enabled":"yes","title":"Banköver
 # token, checkout and webhook secret to take real test payments.
 if ! $WP option get woocommerce_repejo_settings >/dev/null 2>&1; then
   echo "Configuring the Repejo gateway with development values..."
-  $WP option update woocommerce_repejo_settings '{"enabled":"yes","title":"Kort, Swish eller faktura","order_button_text":"Betala","environment":"test","api_token":"dev-token","checkout_id":"chk_dev","short_code":"DEV01","webhook_secret":"dev-webhook-secret"}' --format=json
+  $WP option update woocommerce_repejo_settings '{"enabled":"yes","title":"Kort","order_button_text":"Betala","environment":"test","api_token":"dev-token","checkout_id":"chk_dev","short_code":"DEV01","webhook_secret":"dev-webhook-secret"}' --format=json
+fi
+if ! $WP option get woocommerce_repejo_swish_settings >/dev/null 2>&1; then
+  $WP option update woocommerce_repejo_swish_settings '{"enabled":"yes","title":"Swish"}' --format=json
+fi
+if ! $WP option get woocommerce_repejo_invoice_settings >/dev/null 2>&1; then
+  $WP option update woocommerce_repejo_invoice_settings '{"enabled":"yes","title":"Faktura"}' --format=json
 fi
 
 cat <<EOF

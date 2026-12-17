@@ -9,12 +9,17 @@
 	var TAG = 'repejo-payment';
 	var LOAD_TIMEOUT_MS = 15000;
 
-	function find() {
-		return document.querySelector(TAG);
+	/** The element inside root: #repejo-home, or a gateway's slot on the order-pay page. */
+	function find(root) {
+		return root ? root.querySelector(TAG) : null;
 	}
 
-	function whenDefined() {
-		if (!window.customElements) {
+	function all() {
+		return Array.prototype.slice.call(document.querySelectorAll(TAG));
+	}
+
+	function whenDefined(el) {
+		if (!window.customElements || !el) {
 			return Promise.reject({ reason: 'not_loaded' });
 		}
 		return Promise.race([
@@ -24,7 +29,22 @@
 					reject({ reason: 'not_loaded' });
 				}, LOAD_TIMEOUT_MS);
 			}),
-		]).then(find);
+		]).then(function () {
+			return settled(el);
+		});
+	}
+
+	// After setMethod the element picks its method in a follow-up render, so
+	// validate and pay wait until no render is pending.
+	function settled(el) {
+		return el.updateComplete.then(function (done) {
+			return done ? el : settled(el);
+		});
+	}
+
+	/** method: "card", "swish" or "invoice"; the element shows only that method. */
+	function setMethod(el, method) {
+		if (el && method && el.getAttribute('method') !== method) el.setAttribute('method', method);
 	}
 
 	function setAmount(el, amount, currency) {
@@ -57,9 +77,9 @@
 		}
 	}
 
-	/** Resolves { ok: boolean, message?: string }. */
-	function validate() {
-		return whenDefined().then(function (el) {
+	/** Resolves { ok: boolean, reason?: string, message?: string }. */
+	function validate(el) {
+		return whenDefined(el).then(function (el) {
 			return el.validate();
 		});
 	}
@@ -68,8 +88,8 @@
 	 * session: { sessionToken, shortCode, returnUrl }. Resolves { status,
 	 * paymentMethod }; rejects { reason, message }.
 	 */
-	function pay(session) {
-		return whenDefined().then(function (el) {
+	function pay(el, session) {
+		return whenDefined(el).then(function (el) {
 			return el.pay({
 				sessionToken: session.sessionToken,
 				shortCode: session.shortCode,
@@ -83,8 +103,8 @@
 	}
 
 	/** fn: () => Promise<{ sessionToken, shortCode, returnUrl }>. */
-	function onBeforeWalletPay(fn) {
-		whenDefined().then(function (el) {
+	function onBeforeWalletPay(el, fn) {
+		whenDefined(el).then(function (el) {
 			el.onBeforeWalletPay = function () {
 				return fn().then(function (session) {
 					return { sessionToken: session.sessionToken, returnUrl: session.returnUrl };
@@ -101,6 +121,8 @@
 
 	window.RepejoElement = {
 		find: find,
+		all: all,
+		setMethod: setMethod,
 		setAmount: setAmount,
 		setCompany: setCompany,
 		validate: validate,

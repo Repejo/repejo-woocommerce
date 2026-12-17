@@ -40,7 +40,7 @@ final class CompanyFields {
 			'type'     => 'checkbox',
 			'label'    => __( 'Jag handlar som företag', 'repejo-woocommerce' ),
 			'required' => false,
-			'class'    => array( 'form-row-wide', 'repejo-company-toggle' ),
+			'class'    => array( 'form-row-wide', 'repejo-company-toggle', 'update_totals_on_change' ),
 			'priority' => $company_priority - 1,
 		);
 
@@ -64,6 +64,22 @@ final class CompanyFields {
 		);
 
 		return $fields;
+	}
+
+	/**
+	 * Whether the posted checkout form has the company box ticked: the form
+	 * itself when the order is placed, or the serialized form WooCommerce
+	 * sends as post_data when it refreshes the order review.
+	 *
+	 * @param array<string, mixed> $post Request body.
+	 */
+	public static function buyer_is_company( array $post ): bool {
+		if ( isset( $post['post_data'] ) && is_string( $post['post_data'] ) ) {
+			parse_str( $post['post_data'], $form );
+			return ! empty( $form[ self::CHECKBOX ] );
+		}
+
+		return ! empty( $post[ self::CHECKBOX ] );
 	}
 
 	/**

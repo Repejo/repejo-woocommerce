@@ -23,6 +23,38 @@ final class Settings {
 	public const OPTION     = 'woocommerce_repejo_settings';
 
 	/**
+	 * The gateway id for each method the <repejo-payment> element can be
+	 * locked to. Card keeps the plugin's first id, so its stored settings,
+	 * which hold the connection for all three, stay valid.
+	 */
+	public const GATEWAYS = array(
+		'card'    => self::GATEWAY_ID,
+		'swish'   => 'repejo_swish',
+		'invoice' => 'repejo_invoice',
+	);
+
+	public static function gateway_id( string $method ): string {
+		if ( ! isset( self::GATEWAYS[ $method ] ) ) {
+			throw new \InvalidArgumentException( 'Not a Repejo method: ' . $method );
+		}
+
+		return self::GATEWAYS[ $method ];
+	}
+
+	public static function is_gateway( string $gateway_id ): bool {
+		return in_array( $gateway_id, self::GATEWAYS, true );
+	}
+
+	public static function method_of( string $gateway_id ): string {
+		$method = array_search( $gateway_id, self::GATEWAYS, true );
+		if ( false === $method ) {
+			throw new \InvalidArgumentException( 'Not a Repejo gateway: ' . $gateway_id );
+		}
+
+		return $method;
+	}
+
+	/**
 	 * @return array<string, string>
 	 */
 	public static function all(): array {
@@ -37,8 +69,18 @@ final class Settings {
 		return isset( $settings[ $key ] ) && is_scalar( $settings[ $key ] ) ? trim( (string) $settings[ $key ] ) : '';
 	}
 
+	/**
+	 * Whether any of the three gateways is turned on.
+	 */
 	public static function enabled(): bool {
-		return 'yes' === self::get( 'enabled' );
+		foreach ( self::GATEWAYS as $gateway_id ) {
+			$settings = get_option( 'woocommerce_' . $gateway_id . '_settings', array() );
+			if ( is_array( $settings ) && isset( $settings['enabled'] ) && 'yes' === $settings['enabled'] ) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	public static function host(): string {

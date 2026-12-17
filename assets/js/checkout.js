@@ -12,13 +12,29 @@
 	var R = window.RepejoElement;
 	if (!params || !R || !$) return;
 
-	var GATEWAY = params.gateway;
+	var GATEWAYS = params.gateways;
 	var PAY_HASH = '#repejo-pay';
 	var $body = $(document.body);
 	var returnUrl = null;
 
+	function chosenGateway() {
+		var id = $('input[name="payment_method"]:checked').val();
+		return Object.prototype.hasOwnProperty.call(GATEWAYS, id) ? id : null;
+	}
+
 	function selected() {
-		return $('input[name="payment_method"]:checked').val() === GATEWAY;
+		return chosenGateway() !== null;
+	}
+
+	function slotOf(id) {
+		return id ? document.querySelector('.repejo-slot[data-repejo-gateway="' + id + '"]') : null;
+	}
+
+	// The checkout has one element, in #repejo-home, whose method follows the
+	// chosen gateway; the order-pay page has one per gateway, in its slot.
+	function current() {
+		if (params.mode === 'order_pay') return R.find(slotOf(chosenGateway()));
+		return R.find(document.getElementById('repejo-home'));
 	}
 
 	function escapeHtml(text) {
@@ -64,7 +80,7 @@
 	// cancel Swish, type a phone number or choose another method.
 	function elementBox() {
 		var home = document.getElementById('repejo-home');
-		return home || document.getElementById('repejo-slot');
+		return home || slotOf(chosenGateway());
 	}
 
 	function setPaying(paying) {
@@ -89,7 +105,7 @@
 	function startPay($form, session) {
 		returnUrl = session.returnUrl;
 		setPaying(true);
-		R.pay(session).then(
+		R.pay(current(), session).then(
 			function (result) {
 				if (R.isPaid(result)) {
 					window.location.href = session.returnUrl;
@@ -186,7 +202,7 @@
 	}
 
 	// The element sits after #payment in the DOM but is shown in
-	// #repejo-slot. Guards make Tab follow the screen: the slot's guard jumps
+	// the chosen gateway's slot. Guards make Tab follow the screen: the slot's guard jumps
 	// into the element, the element's guards jump back to the slot's
 	// neighbours, and coming from elsewhere they skip the element.
 	function bindFocusGuards() {
@@ -198,8 +214,9 @@
 			lastFocus = guard;
 			if (!guard.classList || !guard.classList.contains('repejo-focus-guard')) return;
 			var home = document.getElementById('repejo-home');
-			var element = R.find();
-			var slotGuard = document.querySelector('#repejo-slot .repejo-focus-guard');
+			var element = current();
+			var slot = slotOf(chosenGateway());
+			var slotGuard = slot && slot.querySelector('.repejo-focus-guard');
 			var from = event.relatedTarget || previous;
 			var fromElement = !!(from && home && home.contains(from));
 			var name = guard.getAttribute('data-repejo-guard');
@@ -227,7 +244,8 @@
 			frame = null;
 			var home = document.getElementById('repejo-home');
 			var review = document.getElementById('order_review');
-			var slot = document.getElementById('repejo-slot');
+			var gateway = chosenGateway();
+			var slot = slotOf(gateway);
 			if (!home || !review) return;
 
 			if (window.getComputedStyle(review).position === 'static') {
@@ -255,13 +273,18 @@
 			if (slot.style.height !== height) slot.style.height = height;
 		}
 
+		function syncMethod() {
+			var gateway = chosenGateway();
+			if (gateway && params.mode !== 'order_pay') R.setMethod(current(), GATEWAYS[gateway]);
+		}
+
 		function schedule() {
 			if (frame === null) frame = window.requestAnimationFrame(place);
 		}
 
 		function syncAmount() {
 			var carrier = document.getElementById('repejo-amount');
-			if (carrier) R.setAmount(R.find(), carrier.getAttribute('data-amount'), carrier.getAttribute('data-currency'));
+			if (carrier) R.setAmount(current(), carrier.getAttribute('data-amount'), carrier.getAttribute('data-currency'));
 		}
 
 		// Company fields are optional to WooCommerce, which labels them so,
@@ -280,7 +303,7 @@
 			var details = companyDetails();
 			markCompanyFieldsRequired(!!details);
 			$form.toggleClass('repejo-is-company', !!details);
-			R.setCompany(R.find(), details);
+			R.setCompany(current(), details);
 			schedule();
 		}
 
@@ -291,6 +314,7 @@
 		});
 		$body.on('payment_method_selected init_checkout update_checkout', schedule);
 		$body.on('change', 'input[name="payment_method"]', function () {
+			syncMethod();
 			schedule();
 			window.setTimeout(schedule, 400);
 		});
@@ -322,13 +346,14 @@
 			});
 		});
 
-		$form.on('checkout_place_order_' + GATEWAY, function () {
+		function placeOrder() {
 			if (validated) {
 				validated = false;
 				return true;
 			}
+			syncMethod();
 			clearErrors();
-			R.validate().then(
+			R.validate(current()).then(
 				function (result) {
 					if (result && result.ok) {
 						validated = true;
@@ -342,6 +367,10 @@
 				}
 			);
 			return false;
+		}
+
+		Object.keys(GATEWAYS).forEach(function (id) {
+			$form.on('checkout_place_order_' + id, placeOrder);
 		});
 
 		$form.on('checkout_place_order_success', function (_event, result) {
@@ -350,7 +379,7 @@
 			return true;
 		});
 
-		R.onBeforeWalletPay(function () {
+		R.onBeforeWalletPay(current(), function () {
 			return new Promise(function (resolve, reject) {
 				clearErrors();
 				$form.addClass('processing');
@@ -403,7 +432,9 @@
 		var $form = $('#order_review');
 		var busy = false;
 
-		R.setCompany(R.find(), params.company || null);
+		R.all().forEach(function (el) {
+			R.setCompany(el, params.company || null);
+		});
 
 		$form.on('submit', function (event) {
 			if (!selected()) return true;
@@ -413,7 +444,7 @@
 			clearErrors();
 			block($form);
 
-			R.validate()
+			R.validate(current())
 				.then(function (result) {
 					if (!result || !result.ok) {
 						throw { message: (result && result.message) || params.i18n.incomplete };
@@ -421,7 +452,7 @@
 					return $.ajax({
 						type: 'POST',
 						url: params.ajaxUrl,
-						data: { nonce: params.nonce, order_id: params.orderId, key: params.key },
+						data: { nonce: params.nonce, order_id: params.orderId, key: params.key, payment_method: chosenGateway() },
 						dataType: 'json',
 					}).then(null, function (xhr) {
 						throw { message: (xhr.responseJSON && xhr.responseJSON.message) || params.i18n.payFailed };

@@ -49,7 +49,9 @@ final class Plugin {
 	 */
 	public function add_gateway( $gateways ): array {
 		$gateways   = is_array( $gateways ) ? $gateways : array();
-		$gateways[] = Gateway::class;
+		$gateways[] = Gateways\CardGateway::class;
+		$gateways[] = Gateways\SwishGateway::class;
+		$gateways[] = Gateways\InvoiceGateway::class;
 
 		return $gateways;
 	}
