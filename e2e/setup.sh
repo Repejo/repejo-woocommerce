@@ -23,6 +23,16 @@ wp() {
 	docker compose exec -T -u www-data wordpress php -d memory_limit=1G /usr/local/bin/wp "$@"
 }
 
+# The dev Stripe webhook secret and the seeded back-office login live in the
+# Repejo checkout, not here.
+STRIPE_WEBHOOK_SECRET="$(sed -n 's/.*STRIPE_WEBHOOK_SECRET = "\([^"]*\)".*/\1/p' "$REPEJO_DIR/playwright/tests/merchant_sim_payment_element.spec.ts" | head -1)"
+SEEDS="$REPEJO_DIR/lib/repejo/merchant_sim/seeds.ex"
+REPEJO_EMAIL="$(sed -n 's/.*@primary_user_email "\([^"]*\)".*/\1/p' "$SEEDS" | head -1)"
+REPEJO_PASSWORD="$(sed -n 's/.*@seed_password "\([^"]*\)".*/\1/p' "$SEEDS" | head -1)"
+for value in STRIPE_WEBHOOK_SECRET REPEJO_EMAIL REPEJO_PASSWORD; do
+	[ -n "${!value}" ] || { echo "Could not read $value from $REPEJO_DIR." >&2; exit 1; }
+done
+
 echo "Checking the Repejo dev server on :$REPEJO_PORT..."
 curl -fsS -o /dev/null "http://localhost:$REPEJO_PORT/users/log_in" ||
 	{ echo "No Repejo dev server on :$REPEJO_PORT. Start it in $REPEJO_DIR first." >&2; exit 1; }
@@ -41,7 +51,7 @@ docker compose exec -T wordpress chmod 755 /usr/local/bin/wp
 rm "$E2E_DIR/.wp-cli.phar"
 
 echo "Creating the checkout and the webhook in Repejo..."
-REPEJO_JSON="$(cd "$REPEJO_DIR" && task run-script-attached -- "$E2E_DIR/repejo-setup.exs" 2>&1 | sed -n 's/^E2E_JSON=//p')"
+REPEJO_JSON="$(cd "$REPEJO_DIR" && task run-script-attached -- "$E2E_DIR/repejo-setup.exs" "$REPEJO_EMAIL" 2>&1 | sed -n 's/^E2E_JSON=//p')"
 [ -n "$REPEJO_JSON" ] || { echo "repejo-setup.exs printed no E2E_JSON line." >&2; exit 1; }
 json() { node -e 'process.stdout.write(String(JSON.parse(process.argv[1])[process.argv[2]]))' "$REPEJO_JSON" "$1"; }
 
@@ -76,16 +86,6 @@ product E2E-273 'E2E Swish långsam' 273
 if ! wp wc shop_coupon list --user=admin --code=e2e10 --field=id | grep -q .; then
 	wp wc shop_coupon create --user=admin --code=e2e10 --discount_type=fixed_cart --amount=10 >/dev/null
 fi
-
-# The dev Stripe webhook secret and the seeded back-office login live in the
-# Repejo checkout, not here.
-STRIPE_WEBHOOK_SECRET="$(sed -n 's/.*STRIPE_WEBHOOK_SECRET = "\([^"]*\)".*/\1/p' "$REPEJO_DIR/playwright/tests/merchant_sim_payment_element.spec.ts" | head -1)"
-SEEDS="$REPEJO_DIR/lib/repejo/merchant_sim/seeds.ex"
-REPEJO_EMAIL="$(sed -n 's/.*@primary_user_email "\([^"]*\)".*/\1/p' "$SEEDS" | head -1)"
-REPEJO_PASSWORD="$(sed -n 's/.*@seed_password "\([^"]*\)".*/\1/p' "$SEEDS" | head -1)"
-for value in STRIPE_WEBHOOK_SECRET REPEJO_EMAIL REPEJO_PASSWORD; do
-	[ -n "${!value}" ] || { echo "Could not read $value from $REPEJO_DIR." >&2; exit 1; }
-done
 
 umask 077
 cat >"$E2E_DIR/.env.local" <<EOF

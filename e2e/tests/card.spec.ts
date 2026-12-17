@@ -62,20 +62,29 @@ test("Betalrutan överlever att kassan laddas om", async ({ buyer, page }) => {
   await buyer.checkout();
   await buyer.fillCard();
 
-  const updated = page.waitForResponse((r) => r.url().includes("wc-ajax=update_order_review"));
+  const reviewUpdated = () => page.waitForResponse((r) => r.url().includes("wc-ajax=update_order_review"));
+  let updated = reviewUpdated();
   // WooCommerce updates the checkout on typing in an address field, not on fill().
   await page.locator("#billing_postcode").clear();
   await page.locator("#billing_postcode").pressSequentially("41101");
   await page.locator("#billing_city").click();
   await updated;
 
+  updated = reviewUpdated();
+  await page.locator("a.showcoupon").click();
+  await page.locator("form.checkout_coupon #coupon_code").fill("e2e10");
+  await page.locator('form.checkout_coupon button[name="apply_coupon"]').click();
+  await updated;
+
   await expect(buyer.element).toBeVisible();
+  await expect(buyer.element).toHaveAttribute("amount", "90.00");
   await expect(buyer.method("card")).toBeChecked();
   await expect(buyer.cardNumber).toHaveValue("4242424242424242");
   await buyer.placeOrder.click();
   await expect.poll(() => confirms(page)).toHaveLength(1);
   const placed = await buyer.orderWithSession();
-  await forgeCardPaid(placed.sessionToken, 10000);
+  expect(placed.total).toBe("90.00");
+  await forgeCardPaid(placed.sessionToken, 9000);
   await expectOrderReceived(page, placed.id);
   await expectOrderStatus(placed.id, "processing");
 });

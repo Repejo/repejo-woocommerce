@@ -2,7 +2,7 @@
 # the API token, a one-time :api checkout and a webhook endpoint to the shop.
 # Run from the Repejo worktree:
 #
-#   task run-script-attached -- /path/to/e2e/repejo-setup.exs
+#   task run-script-attached -- /path/to/e2e/repejo-setup.exs <staff email>
 #
 # Prints one line starting with E2E_JSON= that e2e/setup.sh reads.
 
@@ -33,11 +33,13 @@ events = ~w(
 )
 
 # Opening the merchant simulator once runs its seeds (e2e/setup.sh does),
-# which give test@localhost's org the API token, the Stripe settings and the
-# Swish number the checkout below uses.
+# which give the seeded staff user's org the API token, the Stripe settings
+# and the Swish number the checkout below uses.
+[email] = System.argv()
+
 %Repejo.Account.User{organisations: [org | _]} =
   Repejo.Account.User
-  |> Repejo.Repo.get_by!(email: "test@localhost")
+  |> Repejo.Repo.get_by!(email: email)
   |> Repejo.Repo.preload(:organisations)
 
 RepoManager.set_tenant(org.id)
