@@ -46,3 +46,23 @@ test("Ingen dubbelbetalning", async ({ buyer, page }) => {
   expect(after.sessionIds).toEqual(placed.sessionIds);
   expect(after.status).toBe("pending");
 });
+
+test("Tom Swish-ruta", async ({ buyer, page }) => {
+  // The Swish mock never answers 112 kr, so the QR code stays.
+  await buyer.addToCart(PRODUCTS.swishWaits);
+  await buyer.openCart();
+  await buyer.checkout();
+  await buyer.choose("swish");
+
+  const box = page.locator(".payment_box.payment_method_repejo_swish");
+  const height = () => box.evaluate((el) => el.getBoundingClientRect().height);
+  await expect(box).toHaveClass(/repejo-box-empty/);
+  await expect.poll(height).toBe(0);
+
+  await buyer.pay();
+  await expect(page.locator('repejo-payment [data-rp-swish="qr"] svg').first()).toBeVisible({
+    timeout: 30_000,
+  });
+  await expect(box).not.toHaveClass(/repejo-box-empty/);
+  await expect.poll(height).toBeGreaterThan(0);
+});
