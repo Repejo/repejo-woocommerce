@@ -238,6 +238,13 @@ monterad i containern, så ändringar syns direkt.
 - `repejo-dev-api-mock.php` svarar på tilläggets anrop till Repejo när
   `wp option update repejo_dev_mock_api yes` är satt. Sessionens status styrs
   med `repejo_dev_mock_session_status`.
+- `repejo-dev-local-repejo.php` pekar tillägget mot en lokal Repejo-server när
+  `repejo_dev_repejo_port` är satt.
+- `repejo-dev-webhook-log.php` skriver varje webhook till
+  `wp-content/repejo-webhooks.log` när `repejo_dev_log_webhooks` är `yes`.
+- `repejo-dev-keep-unpaid-orders.php` hindrar WooCommerce från att avbryta
+  obetalda ordrar när `repejo_dev_keep_unpaid_orders` är `yes`, så att bara
+  Repejos `payment_session.expired` kan göra det.
 
 ### Tester
 
@@ -250,6 +257,34 @@ Testerna täcker de rena klasserna: orderns mappning till API-anropet,
 signaturkontrollen, vad en webhook-händelse gör med ordern,
 organisationsnumret och API-klienten. CI (`.github/workflows/ci.yml`) kör
 `php -l` och PHPUnit på PHP 7.4 och 8.2.
+
+### E2E-tester
+
+`e2e/` kör köpen i en riktig WooCommerce (Docker-miljön ovan) mot en lokal
+Repejo-utvecklingsserver, med Playwright: kort, rabatt, Swish, faktura,
+kreditering, borttagen faktura, utgången session och felfallen. Stripe.js byts
+mot en attrapp, och ett kortköp blir betalt av en signerad
+`payment_intent.succeeded` som testet skickar till Repejo.
+
+Starta först Repejos utvecklingsserver (port 4240, merchant-simulatorn på
+4241). Sedan, från `e2e/`:
+
+```sh
+npm ci
+npx playwright install chromium
+REPEJO_DIR=~/code/repejo REPEJO_PORT=4240 REPEJO_SIM_PORT=4241 ./setup.sh
+npx playwright test
+```
+
+`setup.sh` startar butiken, skapar checkouten "E2E WooCommerce" och en webhook
+i Repejo (`repejo-setup.exs` via `task run-script-attached`), ställer in
+tillägget och skriver värdena till `e2e/.env.local`. Den går att köra igen.
+Inga nycklar eller lösenord ligger i det här repot: Stripes webhook-hemlighet
+och inloggningen till Repejos back office läses från `REPEJO_DIR`.
+
+Testerna körs ett i taget (en butik). Hela sviten tar ungefär fyra minuter;
+Swish på datorn och den utgångna sessionen väntar en minut var. Sviten körs
+inte i CI, eftersom den behöver en Repejo-server.
 
 ## Release
 

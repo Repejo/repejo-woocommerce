@@ -1,0 +1,18 @@
+{
+  "name": "repejo-woocommerce-e2e",
+  "private": true,
+  "description": "End-to-end tests: the plugin in a real WooCommerce against a local Repejo dev server.",
+  "scripts": {
+    "setup": "./setup.sh",
+    "test": "playwright test",
+    "typecheck": "tsc --noEmit -p .",
+    "format": "prettier --write .",
+    "lint": "prettier --check . && tsc --noEmit -p ."
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "@types/node": "^26.6.12",
+    "prettier": "^3.10.3",
+    "typescript": "^7.0.2"
+  }
+}

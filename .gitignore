@@ -19,3 +19,10 @@ composer.lock
 .phpunit.result.cache
 /shots/
 /.playwright-cli/
+
+# E2E suite (e2e/)
+node_modules/
+/e2e/.env.local
+/e2e/.wp-cli.phar
+/e2e/test-results/
+/e2e/playwright-report/
