@@ -4,7 +4,8 @@
 set -euo pipefail
 
 SITE_URL="http://localhost:8081"
-WP="wp --path=/var/www/html"
+# WooCommerce needs more than the CLI image's default 128M memory limit.
+WP="php -d memory_limit=1G /usr/local/bin/wp --path=/var/www/html"
 
 echo "Waiting for WordPress core files to appear..."
 for _ in $(seq 1 60); do
@@ -44,9 +45,19 @@ echo "Configuring the store for Sweden / SEK..."
 $WP option update woocommerce_default_country 'SE'
 $WP option update woocommerce_currency 'SEK'
 $WP option update woocommerce_onboarding_profile '{"skipped":true}' --format=json
+$WP option update woocommerce_coming_soon 'no'
+$WP option update woocommerce_enable_guest_checkout 'yes'
 
 echo "Creating WooCommerce pages (shop, cart, checkout, my account)..."
 $WP wc tool run install_pages --user=admin >/dev/null
+
+# The plugin supports the classic (shortcode) checkout only. New stores get
+# the block checkout, so replace it with the shortcode.
+echo "Switching cart and checkout to the classic shortcodes..."
+CART_ID="$($WP option get woocommerce_cart_page_id)"
+CHECKOUT_ID="$($WP option get woocommerce_checkout_page_id)"
+$WP post update "$CART_ID" --post_content='<!-- wp:shortcode -->[woocommerce_cart]<!-- /wp:shortcode -->' >/dev/null
+$WP post update "$CHECKOUT_ID" --post_content='<!-- wp:shortcode -->[woocommerce_checkout]<!-- /wp:shortcode -->' >/dev/null
 
 # New stores get High-Performance Order Storage by default; test against it.
 if [ "$($WP option get woocommerce_custom_orders_table_enabled)" != "yes" ]; then
@@ -57,13 +68,27 @@ fi
 echo "Activating the plugin..."
 $WP plugin activate repejo-woocommerce
 
-if ! $WP wc product list --user=admin --sku=REPEJO-TEST --field=id | grep -q .; then
-  echo "Creating test product..."
-  $WP wc product create --user=admin \
-    --name='Testgåva' --sku='REPEJO-TEST' --regular_price='100' \
-    --virtual=true --status=publish >/dev/null
-else
-  echo "Test product already exists."
+create_product() {
+  local sku="$1" name="$2" price="$3"
+  if ! $WP wc product list --user=admin --sku="$sku" --field=id | grep -q .; then
+    echo "Creating product $name ($price kr)..."
+    $WP wc product create --user=admin \
+      --name="$name" --sku="$sku" --regular_price="$price" \
+      --virtual=true --status=publish >/dev/null
+  fi
+}
+create_product REPEJO-290 'Gåvobevis Get' 290
+create_product REPEJO-25 'Tryckt kort' 25
+create_product REPEJO-50 'Gåvobevis Skolmaterial' 50
+
+echo "Enabling bank transfer as a second payment method..."
+$WP option update woocommerce_bacs_settings '{"enabled":"yes","title":"Banköverföring"}' --format=json
+
+# Dev-only values so the gateway shows up; replace them with a test.repejo.se
+# token, checkout and webhook secret to take real test payments.
+if ! $WP option get woocommerce_repejo_settings >/dev/null 2>&1; then
+  echo "Configuring the Repejo gateway with development values..."
+  $WP option update woocommerce_repejo_settings '{"enabled":"yes","title":"Kort, Swish eller faktura","order_button_text":"Betala","environment":"test","api_token":"dev-token","checkout_id":"chk_dev","short_code":"DEV01","webhook_secret":"dev-webhook-secret"}' --format=json
 fi
 
 cat <<EOF
@@ -75,6 +100,7 @@ cat <<EOF
   Shop:      $SITE_URL/shop
   Checkout:  $SITE_URL/checkout
 
-  Test product: "Testgåva" (SKU REPEJO-TEST, 100 kr)
+  Products:  Gåvobevis Get 290 kr, Tryckt kort 25 kr, Gåvobevis Skolmaterial 50 kr
+  Webhook:   $SITE_URL/wp-json/repejo/v1/webhook (dev secret: dev-webhook-secret)
 ================================================================
 EOF

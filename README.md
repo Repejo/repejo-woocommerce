@@ -2,8 +2,14 @@
 
 WordPress-tillägg som kopplar ihop WooCommerce med Repejo.
 
-> **Status:** Grundstomme. Tillägget gör ingenting ännu utöver att kontrollera
-> att WooCommerce är aktivt och erbjuda uppdateringar.
+Tillägget lägger till betalsättet **Repejo** i WooCommerce-kassan. Köparen
+betalar med kort, Swish, Apple Pay, Google Pay eller faktura i Repejos
+betalformulär direkt i kassan, och ordern markeras som betald när Repejo
+meddelar det.
+
+> **Status:** Fungerar med den klassiska kassan (kortkoden
+> `[woocommerce_checkout]`). Block-kassan stöds inte ännu, och tillägget
+> anmäls som inkompatibelt med den så att WooCommerce varnar.
 
 ---
 
@@ -25,6 +31,88 @@ WordPress-tillägg som kopplar ihop WooCommerce med Repejo.
 4. I WordPress: **Tillägg → Lägg till nytt tillägg → Ladda upp tillägg**.
 5. Välj zip-filen, klicka **"Installera nu"** och sedan **"Aktivera tillägg"**.
 
+## Inställningar
+
+Öppna **WooCommerce → Inställningar → Betalningar → Repejo**.
+
+| Inställning | Vad du fyller i |
+| --- | --- |
+| Aktivera | Bocka i när resten är ifyllt. |
+| Namn i kassan | Namnet på betalsättet, till exempel "Kort, Swish eller faktura". |
+| Text på köpknappen | Till exempel "Betala". |
+| Miljö | **Produktion** (app.repejo.se) eller **Test** (test.repejo.se). |
+| API-nyckel | Skapa nyckeln i Repejo under **Inställningar → API-nycklar**. |
+| Checkout-id | Id för engångscheckouten i Repejo som tar emot betalningarna (`chk_…`). |
+| Checkoutens kortkod | Koden i checkoutens länk, till exempel `AbC12` i `https://app.repejo.se/s/AbC12`. |
+| Webhook-hemlighet | Hemligheten som Repejo visar för webhooken (se nedan). |
+
+API-nyckeln och webhook-hemligheten visas aldrig igen efter att du sparat dem.
+Lämna fältet tomt för att behålla det sparade värdet.
+
+Om betalsättet är aktiverat men något saknas visar wp-admin en röd ruta som
+säger vad som saknas.
+
+### Webhook
+
+Repejo meddelar butiken när en betalning är klar. Lägg in webhooken i Repejo:
+
+1. I Repejo: **Inställningar → Webhooks → Lägg till webhook**.
+2. **URL:** butikens adress följt av `/wp-json/repejo/v1/webhook`, till exempel
+   `https://www.example.se/wp-json/repejo/v1/webhook`. Den exakta adressen
+   står också på inställningssidan i WooCommerce.
+3. Välj händelserna `payment_session.succeeded`,
+   `payment_session.awaiting_payment`, `payment_session.expired`,
+   `payment_session.cancelled`, `receivable.updated` och
+   `receivable.deleted`.
+4. Klicka **Skapa**, sedan **Visa** vid **Secret**, och klistra in hemligheten
+   i fältet **Webhook-hemlighet** i WooCommerce.
+
+Webhooken gör så här med ordern:
+
+| Händelse i Repejo | Ordern i WooCommerce |
+| --- | --- |
+| Betalningen lyckades | Betald (Behandlas). Kommer betalningen efter att ordern avbrutits, blir ordern betald igen och lagret räknas ned på nytt. |
+| Faktura skapad | Väntar (on-hold) tills fakturan är betald. |
+| Fakturan betald | Betald. |
+| Fakturan borttagen i Repejo | Avbruten, med en anteckning, om ordern väntar på betalning. Lagret räknas upp igen. |
+| Betalningen krediterad i Repejo | Återbetald, med en anteckning. Pengarna betalas tillbaka i Repejo, inte i WooCommerce. |
+| Betalsessionen gick ut eller avbröts | Avbruten, om ordern fortfarande väntar på betalning. |
+
+Om beloppet eller valutan i Repejo inte stämmer med ordern sätts ordern på
+**Väntar** med en anteckning i stället för att bli betald.
+
+### Apple Pay
+
+Klicka **Registrera domän för Apple Pay** på inställningssidan när API-nyckeln
+är sparad. Repejo registrerar då butikens domän så att Apple Pay visas i
+kassan.
+
+### Företag
+
+Kassan får en ruta **Jag handlar som företag**. När köparen bockar i den visas
+**Företagsnamn** och **Organisationsnummer** (NNNNNN-NNNN, kontrolleras med
+kontrollsiffra), och Repejo erbjuder faktura till företaget.
+
+### WP Rocket
+
+Betalformuläret slutar fungera om WP Rocket fördröjer dess skript. Under
+**WP Rocket → Filoptimering → Fördröj JavaScript-körning**, lägg till i listan
+över undantag:
+
+```
+js.stripe.com
+/assets/checkout.js
+repejo-woocommerce
+```
+
+"Läs in JavaScript uppskjutet" (defer) fungerar och behöver inga undantag.
+
+### Loggar
+
+Tillägget loggar under **WooCommerce → Status → Loggar**, källa `repejo`.
+Loggen innehåller order- och sessions-id, aldrig personuppgifter, nycklar
+eller hemligheter.
+
 ## Uppdateringar
 
 När tillägget är installerat dyker nya versioner upp under **Tillägg** med en
@@ -38,8 +126,49 @@ När tillägget är installerat dyker nya versioner upp under **Tillägg** med e
 | --- | --- |
 | `Plugin` | Startar komponenterna på `plugins_loaded`. WooCommerce-beroende delar registreras bara om WooCommerce är aktivt. |
 | `Dependencies` | Visar en felruta i wp-admin om WooCommerce saknas. |
-| `Compatibility` | Deklarerar stöd för HPOS (`custom_order_tables`) och block-kassan (`cart_checkout_blocks`). |
+| `Compatibility` | Deklarerar stöd för HPOS (`custom_order_tables`) och att block-kassan (`cart_checkout_blocks`) inte stöds. |
 | `Updater` | Ett-klicks-uppdatering i wp-admin via GitHub Releases. |
+| `Gateway` | Betalsättet `repejo`: inställningar, `payment_fields()` och `process_payment()`. |
+| `Settings` | Läser inställningarna för de delar som körs utanför `Gateway`. |
+| `Admin` | Rutan om saknade inställningar och "Registrera domän för Apple Pay". |
+| `Checkout\ClassicCheckout` | Lägger `<repejo-payment>` i kassan och på sidan "Betala för order", beloppet som checkout-fragment och AJAX-anropet för "Betala för order". |
+| `Company\CompanyFields`, `Company\OrganisationNumber` | "Jag handlar som företag" och kontrollen av organisationsnumret. |
+| `Order\SessionPayloadBuilder` | Ordern som anrop till `POST /api/v1/payment_session` (ren funktion). |
+| `Order\PaymentSessions` | Skapar betalsessionen, avbryter föregående försök och läser sessionens status. |
+| `Webhook\SignatureVerifier`, `Webhook\EventMapper` | Kontrollerar `Repejo-Signature` och bestämmer vad en händelse gör med ordern (rena funktioner). |
+| `Webhook\WebhookController` | `POST /wp-json/repejo/v1/webhook`. |
+| `ThankYou` | Visar betalningens status på tacksidan om ordern inte är betald ännu. |
+| `assets/js/element.js` | Den enda filen som känner till `<repejo-payment>`s gränssnitt. |
+| `assets/js/checkout.js` | Placerar betalformuläret och kör betalningen i kassan och på "Betala för order". |
+
+### Så fungerar kassan
+
+WooCommerce byter ut betalsätten (`#payment`) varje gång kassan uppdateras,
+till exempel när köparen ändrar adress. Betalformuläret skulle då laddas om.
+Därför ritas `<repejo-payment>` en gång utanför `#payment`
+(`woocommerce_review_order_after_payment`) och läggs med CSS ovanpå en tom
+plats (`#repejo-slot`) i betalsättet. Beloppet kommer som ett
+checkout-fragment (`#repejo-amount`).
+
+Att flytta elementet in i `#repejo-slot` skulle ladda om Stripes iframes. I
+stället styr osynliga fokusstopp (`.repejo-focus-guard`) tabbordningen så att
+den följer skärmen: Tab från Repejo-valet går in i betalformuläret, Tab ut ur
+formuläret går till det som står under det i `#payment`, och Shift-Tab går
+samma väg tillbaka. När ett annat betalsätt är valt är formuläret `inert`.
+
+När köparen klickar på köpknappen kontrollerar skriptet formuläret
+(`validate()`), skickar kassan, och servern skapar ordern och en betalsession i
+Repejo. Svaret pekar på `#repejo-pay`, så sidan ligger kvar medan skriptet
+anropar `pay()`. Medan `pay()` pågår är kassan låst så att den inte kan
+skickas två gånger, men betalformuläret ligger ovanpå låsningen: köparen kan
+avbryta Swish, skriva in ett mobilnummer eller byta betalsätt. Lyckas
+betalningen går köparen till tacksidan; annars visas ett fel och köparen kan
+försöka igen. Ett nytt försök avbryter föregående session i Repejo.
+
+Anropet som skapar sessionen har en `Idempotency-Key` (`<order_key>-<försök>`).
+Fick anropet inget svar och skickas samma innehåll igen, används samma nyckel,
+så att Repejo inte skapar en andra session. Ett nytt försök, efter en skapad
+session eller med ändrat innehåll, får en ny nyckel.
 
 ## Utveckling
 
@@ -57,9 +186,31 @@ docker compose run --rm setup
 ```
 
 WordPress med WooCommerce körs då på <http://localhost:8081> (admin / admin),
-med butiken inställd på Sverige och SEK och en testprodukt. Port 8081 gör att
+med butiken inställd på Sverige och SEK, den klassiska kassan, tre produkter
+(290, 25 och 50 kr), banköverföring som andra betalsätt och Repejo aktiverat
+med utvecklingsvärden (webhook-hemlighet `dev-webhook-secret`). Port 8081 gör att
 miljön kan köras samtidigt som `repejo-wp-plugin` (8080). Källkoden är
 monterad i containern, så ändringar syns direkt.
+
+`dev/mu-plugins/` monteras bara i den lokala miljön:
+
+- `repejo-dev-defer.php` lägger `defer` på alla skript när kakan
+  `repejo_defer=1` finns, som WP Rocket gör.
+- `repejo-dev-api-mock.php` svarar på tilläggets anrop till Repejo när
+  `wp option update repejo_dev_mock_api yes` är satt. Sessionens status styrs
+  med `repejo_dev_mock_session_status`.
+
+### Tester
+
+```sh
+composer install
+vendor/bin/phpunit
+```
+
+Testerna täcker de rena klasserna: orderns mappning till API-anropet,
+signaturkontrollen, vad en webhook-händelse gör med ordern,
+organisationsnumret och API-klienten. CI (`.github/workflows/ci.yml`) kör
+`php -l` och PHPUnit på PHP 7.4 och 8.2.
 
 ## Release
 

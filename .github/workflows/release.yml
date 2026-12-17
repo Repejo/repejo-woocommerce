@@ -40,6 +40,12 @@ jobs:
             --exclude 'composer.lock' \
             --exclude 'docker-compose.yml' \
             --exclude 'bin' \
+            --exclude 'dev' \
+            --exclude 'tests' \
+            --exclude 'phpunit.xml.dist' \
+            --exclude '.phpunit.result.cache' \
+            --exclude 'shots' \
+            --exclude '.playwright-cli' \
             --exclude '.env' \
             ./ "$STAGE/"
           mkdir -p dist

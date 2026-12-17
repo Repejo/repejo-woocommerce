@@ -35,6 +35,22 @@ final class Plugin {
 			return;
 		}
 
-		// WooCommerce-dependent components are registered here.
+		add_filter( 'woocommerce_payment_gateways', array( $this, 'add_gateway' ) );
+		( new Admin() )->register();
+		( new Checkout\ClassicCheckout() )->register();
+		( new Company\CompanyFields() )->register();
+		( new Webhook\WebhookController() )->register();
+		( new ThankYou() )->register();
+	}
+
+	/**
+	 * @param array<int, string|object> $gateways
+	 * @return array<int, string|object>
+	 */
+	public function add_gateway( $gateways ): array {
+		$gateways   = is_array( $gateways ) ? $gateways : array();
+		$gateways[] = Gateway::class;
+
+		return $gateways;
 	}
 }

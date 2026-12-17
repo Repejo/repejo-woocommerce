@@ -1,0 +1,38 @@
+.repejo-home {
+	position: absolute;
+	z-index: 2;
+	box-sizing: border-box;
+}
+
+.repejo-home--hidden {
+	left: -10000px;
+	top: 0;
+	width: 400px;
+}
+
+.repejo-slot {
+	display: block;
+}
+
+/* Above WooCommerce's blockUI overlay (z-index 1000 and up). */
+.repejo-paying {
+	position: relative;
+	z-index: 1100;
+}
+
+.repejo-home.repejo-paying {
+	position: absolute;
+}
+
+form.checkout:not(.repejo-is-company) .repejo-company-field {
+	display: none;
+}
+
+.repejo-focus-guard {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip: rect(0 0 0 0);
+	white-space: nowrap;
+}
