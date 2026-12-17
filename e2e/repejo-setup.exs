@@ -1,5 +1,6 @@
 # Creates, or finds, what the e2e suite needs in a local Repejo dev server:
-# the API token, a one-time :api checkout and a webhook endpoint to the shop.
+# the API token, a one-time :api checkout with the address lookup on and a
+# webhook endpoint to the shop.
 # Run from the Repejo worktree:
 #
 #   task run-script-attached -- /path/to/e2e/repejo-setup.exs <staff email>
@@ -63,13 +64,20 @@ attrs = %{
   "country" => org.country
 }
 
+# The plugin's "Hämta adress" asks Repejo, which answers only for an :api
+# checkout with the address lookup on. In dev, NuSvar is Nusvar.MockClient.
+lookup = %{"personal_identity_number_fetch_address" => true}
+
 checkout =
   case CustomerRepo.get_by(Checkout, slug: slug) do
     %Checkout{} = checkout ->
-      checkout |> Checkout.changeset(attrs) |> CustomerRepo.update!()
+      checkout |> Checkout.changeset(Map.put(attrs, "branding", lookup)) |> CustomerRepo.update!()
 
     nil ->
-      branding = Organisation.branding_default(org.name) |> Shared.struct_to_map_recursive()
+      branding =
+        Organisation.branding_default(org.name)
+        |> Shared.struct_to_map_recursive()
+        |> Map.put(:personal_identity_number_fetch_address, true)
 
       %Checkout{}
       |> Checkout.changeset(Map.merge(attrs, %{"slug" => slug, "branding" => branding}))

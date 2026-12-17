@@ -10,7 +10,7 @@ test("Order-pay-sidan utan nyckel", async ({ buyer, page, browser }) => {
   await buyer.checkout();
   await buyer.fillCard();
   await declineNextCard(page);
-  await buyer.placeOrder.click();
+  await buyer.pay();
   await expect(buyer.errors).toContainText("Kortet nekades.");
   const id = await buyer.orderId();
 
@@ -33,6 +33,11 @@ test("Order-pay-sidan utan nyckel", async ({ buyer, page, browser }) => {
 
   // The same page with the key shows the order to its buyer.
   await page.goto(`/checkout/order-pay/${id}/?pay_for_order=true&key=${order(id).key}`);
-  await expect(page.locator("repejo-payment")).toHaveAttribute("amount", "112.00");
+  // The order-pay page has an element per gateway, each in its slot.
+  for (const gateway of ["repejo", "repejo_swish"]) {
+    await expect(
+      page.locator(`.repejo-slot[data-repejo-gateway="${gateway}"] repejo-payment`),
+    ).toHaveAttribute("amount", "112.00");
+  }
   await expect(page.locator("#order_review")).toContainText("112.00");
 });

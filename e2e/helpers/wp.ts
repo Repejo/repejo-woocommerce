@@ -38,6 +38,9 @@ export type OrderState = {
   sessionToken: string;
   receivableId: string;
   paymentMethod: string;
+  gateway: string;
+  billing: { firstName: string; lastName: string; address1: string; postcode: string; city: string };
+  meta: string;
   notes: string[];
 };
 
@@ -55,6 +58,15 @@ echo wp_json_encode( array(
   'sessionToken'  => (string) $o->get_meta( '_repejo_session_token' ),
   'receivableId'  => (string) $o->get_meta( '_repejo_receivable_id' ),
   'paymentMethod' => (string) $o->get_meta( '_repejo_payment_method' ),
+  'gateway'       => $o->get_payment_method(),
+  'billing'       => array(
+    'firstName' => $o->get_billing_first_name(),
+    'lastName'  => $o->get_billing_last_name(),
+    'address1'  => $o->get_billing_address_1(),
+    'postcode'  => $o->get_billing_postcode(),
+    'city'      => $o->get_billing_city(),
+  ),
+  'meta'          => wp_json_encode( array_map( function ( $m ) { return $m->get_data(); }, $o->get_meta_data() ) ),
   'notes'         => array_map( function ( $n ) { return $n->content; }, wc_get_order_notes( array( 'order_id' => $o->get_id(), 'order' => 'ASC' ) ) ),
 ) );
 `;

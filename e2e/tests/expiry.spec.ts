@@ -19,7 +19,7 @@ test("Utgången session", async ({ buyer, page }) => {
   await buyer.checkout();
   await buyer.fillCard();
   await declineNextCard(page);
-  await buyer.placeOrder.click();
+  await buyer.pay();
   await expect(buyer.errors).toContainText("Kortet nekades.");
   const placed = await buyer.orderWithSession();
   expect(placed.status).toBe("pending");

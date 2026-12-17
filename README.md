@@ -261,8 +261,9 @@ organisationsnumret och API-klienten. CI (`.github/workflows/ci.yml`) kör
 ### E2E-tester
 
 `e2e/` kör köpen i en riktig WooCommerce (Docker-miljön ovan) mot en lokal
-Repejo-utvecklingsserver, med Playwright: kort, rabatt, Swish, faktura,
-kreditering, borttagen faktura, utgången session och felfallen. Stripe.js byts
+Repejo-utvecklingsserver, med Playwright: de tre betalsätten Kort, Swish och
+Faktura, rabatt, adress via personnummer, kreditering, borttagen faktura,
+utgången session och felfallen. Stripe.js byts
 mot en attrapp, och ett kortköp blir betalt av en signerad
 `payment_intent.succeeded` som testet skickar till Repejo.
 
@@ -276,9 +277,10 @@ REPEJO_DIR=~/code/repejo REPEJO_PORT=4240 REPEJO_SIM_PORT=4241 ./setup.sh
 npx playwright test
 ```
 
-`setup.sh` startar butiken, skapar checkouten "E2E WooCommerce" och en webhook
-i Repejo (`repejo-setup.exs` via `task run-script-attached`), ställer in
-tillägget och skriver värdena till `e2e/.env.local`. Den går att köra igen.
+`setup.sh` startar butiken, skapar checkouten "E2E WooCommerce" med
+adressuppslag och en webhook i Repejo (`repejo-setup.exs` via
+`task run-script-attached`), slår på alla tre betalsätten och skriver värdena
+till `e2e/.env.local`. Adressuppslaget svarar från Repejos NuSvar-attrapp. Den går att köra igen.
 Inga nycklar eller lösenord ligger i det här repot: Stripes webhook-hemlighet
 och inloggningen till Repejos back office läses från `REPEJO_DIR`.
 

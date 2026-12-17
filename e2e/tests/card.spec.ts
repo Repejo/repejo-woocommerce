@@ -12,8 +12,10 @@ test("Kortköp", async ({ buyer, page }) => {
   await buyer.openCart();
   await buyer.checkout();
 
+  await expect(buyer.gateway("card").locator("xpath=following-sibling::label")).toHaveText("Kort");
+  await expect(buyer.element.locator('input[type="radio"]')).toHaveCount(0);
   await buyer.fillCard();
-  await buyer.placeOrder.click();
+  await buyer.pay();
   await expect.poll(() => confirms(page)).toHaveLength(1);
   const placed = await buyer.orderWithSession();
   await forgeCardPaid(placed.sessionToken, 10000);
@@ -21,6 +23,7 @@ test("Kortköp", async ({ buyer, page }) => {
   await expectOrderReceived(page, placed.id);
   const paid = await expectOrderStatus(placed.id, "processing");
   expect(paid.paymentMethod).toBe("card");
+  expect(paid.gateway).toBe("repejo");
   await expect
     .poll(() => transactionLines(paid))
     .toEqual([
@@ -36,7 +39,7 @@ test("Rabatt och antal blir rätt rader", async ({ buyer, page }) => {
   await expect(buyer.element).toHaveAttribute("amount", "140.00");
 
   await buyer.fillCard();
-  await buyer.placeOrder.click();
+  await buyer.pay();
   await expect.poll(() => confirms(page)).toHaveLength(1);
   const placed = await buyer.orderWithSession();
   expect(placed.total).toBe("140.00");
@@ -78,9 +81,10 @@ test("Betalrutan överlever att kassan laddas om", async ({ buyer, page }) => {
 
   await expect(buyer.element).toBeVisible();
   await expect(buyer.element).toHaveAttribute("amount", "90.00");
-  await expect(buyer.method("card")).toBeChecked();
+  await expect(buyer.gateway("card")).toBeChecked();
+  await expect(buyer.element).toHaveAttribute("method", "card");
   await expect(buyer.cardNumber).toHaveValue("4242424242424242");
-  await buyer.placeOrder.click();
+  await buyer.pay();
   await expect.poll(() => confirms(page)).toHaveLength(1);
   const placed = await buyer.orderWithSession();
   expect(placed.total).toBe("90.00");
@@ -96,7 +100,7 @@ test("Nekat kort och sedan Swish", async ({ buyer, page }) => {
 
   await buyer.fillCard();
   await declineNextCard(page);
-  await buyer.placeOrder.click();
+  await buyer.pay();
 
   await expect(buyer.errors).toContainText("Kortet nekades.");
   await expect(page).toHaveURL(/\/checkout\/$/);
@@ -104,13 +108,21 @@ test("Nekat kort och sedan Swish", async ({ buyer, page }) => {
   expect(declined.status).toBe("pending");
   expect(declined.paid).toBe(false);
 
-  await buyer.method("swish_onetime").check();
-  await buyer.placeOrder.click();
+  await buyer.choose("swish");
+  await buyer.pay();
 
   await expectOrderReceived(page, declined.id);
   const paid = await expectOrderStatus(declined.id, "processing");
   expect(paid.paymentMethod).toBe("swish_onetime");
-  expect(paid.sessionIds).toHaveLength(2);
+  expect(paid.gateway).toBe("repejo_swish");
+  expect(paid.sessionIds).toEqual([declined.sessionId, paid.sessionId]);
+  await expect
+    .poll(() =>
+      webhooksFor(paid)
+        .filter((w) => w.type === "payment_session.cancelled")
+        .map((w) => w.body?.data.id),
+    )
+    .toContain(declined.sessionId);
 });
 
 test("Ogiltigt telefonnummer", async ({ buyer, page }) => {
@@ -118,7 +130,7 @@ test("Ogiltigt telefonnummer", async ({ buyer, page }) => {
   await buyer.openCart();
   await buyer.checkout({ phone: "12" });
   await buyer.fillCard();
-  await buyer.placeOrder.click();
+  await buyer.pay();
 
   await expect(page.locator("#billing_phone_field .checkout-inline-error-message")).toBeVisible();
   await expect(page.locator("#billing_phone")).toHaveAttribute("aria-invalid", "true");

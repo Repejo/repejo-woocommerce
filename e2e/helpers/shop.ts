@@ -12,6 +12,10 @@ export const PRODUCTS = {
 
 type Product = (typeof PRODUCTS)[keyof typeof PRODUCTS];
 
+/** The plugin's gateway id for each method the element can be locked to. */
+export const GATEWAYS = { card: "repejo", swish: "repejo_swish", invoice: "repejo_invoice" } as const;
+export type Method = keyof typeof GATEWAYS;
+
 export type Billing = {
   phone?: string;
   company?: { name: string; organisationNumber: string };
@@ -27,8 +31,9 @@ export class Buyer {
     return this.page.locator("repejo-payment");
   }
 
-  method(value: string): Locator {
-    return this.page.locator(`repejo-payment input[value="${value}"]`);
+  /** The WooCommerce payment method row of one of the plugin's three gateways. */
+  gateway(method: Method): Locator {
+    return this.page.locator(`#payment_method_${GATEWAYS[method]}`);
   }
 
   get cardNumber(): Locator {
@@ -75,21 +80,28 @@ export class Buyer {
     await this.page.locator("#billing_phone").fill(billing.phone ?? "0701234567");
     await this.page.locator("#billing_email").fill(this.email);
     if (billing.company) await this.actAsCompany(billing.company);
-    await this.selectRepejo();
-    await expect(this.method("card")).toBeVisible({ timeout: 30_000 });
+    await this.choose("card");
+    await expect(this.cardNumber).toBeVisible({ timeout: 30_000 });
   }
 
   /**
-   * WooCommerce re-renders the payment methods after each update_order_review,
-   * so a click during one is lost. Wait until the checkout is idle and retry.
+   * Chooses a Repejo gateway; the one element follows it. WooCommerce
+   * re-renders the payment methods after each update_order_review, so a click
+   * during one is lost: wait until the checkout is idle and retry.
    */
-  async selectRepejo(): Promise<void> {
-    const radio = this.page.locator("#payment_method_repejo");
+  async choose(method: Method): Promise<void> {
+    const radio = this.gateway(method);
     await expect(async () => {
-      await expect(this.page.locator(".woocommerce-checkout .blockUI")).toHaveCount(0);
+      await this.idle();
       await radio.check({ force: true, timeout: 2_000 });
       await expect(radio).toBeChecked({ timeout: 1_000 });
     }).toPass({ timeout: 30_000 });
+    await expect(this.element).toHaveAttribute("method", method);
+  }
+
+  /** No update_order_review in flight: WooCommerce blocks the form during one. */
+  async idle(): Promise<void> {
+    await expect(this.page.locator(".woocommerce-checkout .blockUI")).toHaveCount(0);
   }
 
   async actAsCompany(company: { name: string; organisationNumber: string }): Promise<void> {
@@ -101,8 +113,14 @@ export class Buyer {
 
   /** Card selected and filled in, ready for "Betala". */
   async fillCard(): Promise<void> {
-    await this.method("card").check();
+    await this.choose("card");
     await this.cardNumber.fill("4242424242424242");
+  }
+
+  /** Clicks "Betala" once WooCommerce no longer re-renders the checkout. */
+  async pay(): Promise<void> {
+    await this.idle();
+    await this.placeOrder.click();
   }
 
   async orderId(): Promise<number> {

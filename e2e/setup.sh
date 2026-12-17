@@ -55,14 +55,19 @@ REPEJO_JSON="$(cd "$REPEJO_DIR" && task run-script-attached -- "$E2E_DIR/repejo-
 [ -n "$REPEJO_JSON" ] || { echo "repejo-setup.exs printed no E2E_JSON line." >&2; exit 1; }
 json() { node -e 'process.stdout.write(String(JSON.parse(process.argv[1])[process.argv[2]]))' "$REPEJO_JSON" "$1"; }
 
-echo "Configuring the plugin against Repejo on :$REPEJO_PORT..."
+echo "Configuring the plugin's three gateways against Repejo on :$REPEJO_PORT..."
+# The card gateway's options hold the connection all three gateways share.
 node -e '
 const r = JSON.parse(process.argv[1]);
 process.stdout.write(JSON.stringify({
-  enabled: "yes", title: "Kort, Swish eller faktura", description: "", order_button_text: "Betala",
+  enabled: "yes", title: "Kort", description: "", order_button_text: "Betala",
   environment: "test", api_token: r.api_token, checkout_id: r.checkout_id,
-  short_code: r.short_code, webhook_secret: r.webhook_secret,
+  short_code: r.short_code, webhook_secret: r.webhook_secret, address_lookup: "yes",
 }));' "$REPEJO_JSON" | wp option update woocommerce_repejo_settings --format=json
+wp option update woocommerce_repejo_swish_settings \
+  '{"enabled":"yes","title":"Swish","description":"","order_button_text":"Betala"}' --format=json
+wp option update woocommerce_repejo_invoice_settings \
+  '{"enabled":"yes","title":"Faktura","description":"","order_button_text":"Betala"}' --format=json
 wp option update repejo_dev_repejo_port "$REPEJO_PORT"
 wp option delete repejo_dev_mock_api >/dev/null 2>&1 || true
 wp option update repejo_dev_log_webhooks yes
