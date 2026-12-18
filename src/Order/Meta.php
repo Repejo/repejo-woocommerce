@@ -29,6 +29,8 @@ final class Meta {
 	public const EVENT_IDS           = '_repejo_event_ids';
 	public const IS_COMPANY          = '_repejo_is_company';
 	public const ORGANISATION_NUMBER = '_repejo_organisation_number';
+	public const CHOSEN_METHOD       = '_repejo_chosen_payment_method';
+	public const LINE                = '_repejo_line';
 
 	/**
 	 * @return string[]

@@ -36,6 +36,7 @@ final class SessionPayloadBuilderTest extends TestCase {
 				),
 				'shipping'            => array(),
 				'total'               => 36500,
+				'payment_method'      => '',
 			),
 			$overrides
 		);
@@ -50,7 +51,8 @@ final class SessionPayloadBuilderTest extends TestCase {
 			$values['is_company'],
 			$values['organisation_number'],
 			$values['lines'],
-			$values['shipping']
+			$values['shipping'],
+			$values['payment_method']
 		);
 	}
 
@@ -312,5 +314,53 @@ final class SessionPayloadBuilderTest extends TestCase {
 
 		$this->assertSame( str_repeat( 'å', 255 ), $payload['order']['lines'][0]['name'] );
 		$this->assertSame( str_repeat( 'å', 255 ), $payload['order']['shipping']['name'] );
+	}
+
+	private const EXTRAS = array(
+		array( 'type' => 'product', 'name' => 'Gåvobevis Get', 'sku' => 'GET-1', 'quantity' => 1, 'subtotal_minor' => 29000, 'total_minor' => 29000 ),
+		array( 'type' => 'donation', 'name' => 'Extra gåva', 'sku' => '', 'quantity' => 1, 'subtotal_minor' => 5000, 'total_minor' => 5000 ),
+		array( 'type' => 'transaction_cost', 'name' => 'Transaktionskostnad', 'sku' => '', 'quantity' => 1, 'subtotal_minor' => 412, 'total_minor' => 412 ),
+	);
+
+	public function test_extras_are_sent_as_donation_and_transaction_cost_lines(): void {
+		$payload = $this->build( $this->order( array( 'lines' => self::EXTRAS, 'total' => 34412, 'payment_method' => 'card' ) ) );
+
+		$this->assertSame(
+			array(
+				array( 'type' => 'donation', 'name' => 'Extra gåva', 'quantity' => 1, 'unit_price' => '50.00', 'total' => '50.00' ),
+				array( 'type' => 'transaction_cost', 'name' => 'Transaktionskostnad', 'quantity' => 1, 'unit_price' => '4.12', 'total' => '4.12' ),
+			),
+			array_slice( $payload['order']['lines'], 1 )
+		);
+		$this->assertSame( 34412, self::line_sum( $payload ) );
+	}
+
+	public function test_a_transaction_cost_line_sends_the_payment_method(): void {
+		$payload = $this->build( $this->order( array( 'lines' => self::EXTRAS, 'total' => 34412, 'payment_method' => 'swish' ) ) );
+
+		$this->assertSame( array( 'type' => 'swish' ), $payload['payment_method'] );
+	}
+
+	public function test_without_a_transaction_cost_line_no_payment_method_is_sent(): void {
+		$payload = $this->build( $this->order( array( 'lines' => array_slice( self::EXTRAS, 0, 2 ), 'total' => 34000, 'payment_method' => 'swish' ) ) );
+
+		$this->assertArrayNotHasKey( 'payment_method', $payload );
+	}
+
+	public function test_tax_rounding_never_lands_on_the_transaction_cost(): void {
+		$order = $this->order(
+			array(
+				'lines'          => array(
+					array( 'type' => 'product', 'name' => 'Kort', 'sku' => 'B', 'quantity' => 1, 'subtotal_minor' => 333, 'total_minor' => 333 ),
+					array( 'type' => 'transaction_cost', 'name' => 'Transaktionskostnad', 'sku' => '', 'quantity' => 1, 'subtotal_minor' => 400, 'total_minor' => 400 ),
+				),
+				'total'          => 734,
+				'payment_method' => 'card',
+			)
+		);
+
+		$lines = $this->build( $order )['order']['lines'];
+
+		$this->assertSame( array( '3.34', '4.00' ), array( $lines[0]['total'], $lines[1]['total'] ) );
 	}
 }

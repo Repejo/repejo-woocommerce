@@ -47,7 +47,7 @@ final class OrderSnapshot {
 	public $organisation_number;
 
 	/**
-	 * Each line: type (product|donation|fee), name, sku, quantity,
+	 * Each line: type (product|donation|fee|transaction_cost), name, sku, quantity,
 	 * subtotal_minor (including tax, before discounts) and total_minor
 	 * (including tax, after discounts).
 	 *
@@ -61,6 +61,9 @@ final class OrderSnapshot {
 	 * @var array<int, array{name: string, total_minor: int}>
 	 */
 	public $shipping;
+
+	/** @var string The Repejo payment method the buyer chose, "" when none was posted. */
+	public $payment_method;
 
 	/**
 	 * @param array<string, string>                                                                         $billing  Billing fields.
@@ -77,7 +80,8 @@ final class OrderSnapshot {
 		bool $is_company,
 		string $organisation_number,
 		array $lines,
-		array $shipping
+		array $shipping,
+		string $payment_method = ''
 	) {
 		$this->id                  = $id;
 		$this->key                 = $key;
@@ -89,5 +93,6 @@ final class OrderSnapshot {
 		$this->organisation_number = $organisation_number;
 		$this->lines               = $lines;
 		$this->shipping            = $shipping;
+		$this->payment_method      = $payment_method;
 	}
 }
