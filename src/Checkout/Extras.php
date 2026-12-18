@@ -39,6 +39,9 @@ final class Extras {
 	/** @var callable(): int */
 	private $recalculate;
 
+	/** @var callable(): int */
+	private $now;
+
 	/** @var int|null The cost quoted in the last fees() call. */
 	private $cost;
 
@@ -48,11 +51,13 @@ final class Extras {
 	/**
 	 * @param callable(int, ExtrasChoice): int $quote       Repejo's transaction cost for a base in minor units.
 	 * @param callable(): int                  $recalculate Recalculates the cart and returns its total in minor units.
+	 * @param callable(): int                  $now         The time in seconds.
 	 */
-	public function __construct( ExtrasStore $store, callable $quote, callable $recalculate ) {
+	public function __construct( ExtrasStore $store, callable $quote, callable $recalculate, callable $now ) {
 		$this->store       = $store;
 		$this->quote       = $quote;
 		$this->recalculate = $recalculate;
+		$this->now         = $now;
 	}
 
 	public static function create(): self {
@@ -64,7 +69,8 @@ final class Extras {
 			static function (): int {
 				WC()->cart->calculate_totals();
 				return Money::to_minor( WC()->cart->get_total( 'edit' ) );
-			}
+			},
+			'time'
 		);
 	}
 
@@ -83,18 +89,18 @@ final class Extras {
 	/**
 	 * The fee lines for the stored choice.
 	 *
-	 * @param int[] $cart_minor Items and shipping including tax, and every other fee.
+	 * @param int[] $cart_minor Items, shipping and every other fee, including tax.
 	 * @return array<int, array{id: string, name: string, amount_minor: int, line: string}>
 	 */
-	public function fees( array $cart_minor ): array {
+	public function fees( array $cart_minor, string $currency ): array {
 		$choice      = ExtrasChoice::from_session( $this->store->get( self::CHOICE_KEY ) );
 		$base        = ExtrasDecision::base( $cart_minor, $choice );
-		$key         = ExtrasDecision::quote_key( $base, $choice );
+		$key         = ExtrasDecision::quote_key( $base, $choice, $currency );
 		$this->cost  = null;
 		$this->error = null;
 
 		if ( null !== $key ) {
-			$cached     = ExtrasDecision::cached( $this->store->get( self::QUOTE_KEY ), $key );
+			$cached     = ExtrasDecision::cached( $this->store->get( self::QUOTE_KEY ), $key, ( $this->now )() );
 			$this->cost = $cached['hit'] ? $cached['cost'] : $this->quote( $key, $base, $choice );
 		}
 
@@ -111,7 +117,7 @@ final class Extras {
 			}
 			$cost = null;
 		}
-		$this->store->set( self::QUOTE_KEY, ExtrasDecision::cache_entry( $key, $cost ) );
+		$this->store->set( self::QUOTE_KEY, ExtrasDecision::cache_entry( $key, $cost, ( $this->now )() ) );
 
 		return $cost;
 	}
@@ -177,11 +183,11 @@ final class Extras {
 		);
 		foreach ( $cart->get_fees() as $fee ) {
 			if ( null === ExtrasDecision::line_type( (string) $fee->id ) ) {
-				$cart_minor[] = Money::to_minor( $fee->amount );
+				$cart_minor[] = Money::to_minor( $fee->amount ) + self::fee_tax_minor( $cart, $fee );
 			}
 		}
 
-		foreach ( $this->fees( $cart_minor ) as $fee ) {
+		foreach ( $this->fees( $cart_minor, get_woocommerce_currency() ) as $fee ) {
 			$cart->fees_api()->add_fee(
 				array(
 					'id'      => $fee['id'],
@@ -191,6 +197,23 @@ final class Extras {
 				)
 			);
 		}
+	}
+
+	/**
+	 * The tax WooCommerce will add to another plugin's fee: fees are
+	 * taxed after woocommerce_cart_calculate_fees, so it is not on the fee yet.
+	 *
+	 * @param \WC_Cart $cart Cart whose fees are being calculated.
+	 * @param object   $fee  A fee from WC_Cart::get_fees().
+	 */
+	private static function fee_tax_minor( \WC_Cart $cart, $fee ): int {
+		if ( empty( $fee->taxable ) || ! wc_tax_enabled() || $cart->get_customer()->get_is_vat_exempt() ) {
+			return 0;
+		}
+
+		$rates = \WC_Tax::get_rates( (string) ( $fee->tax_class ?? '' ), $cart->get_customer() );
+
+		return Money::to_minor( array_sum( \WC_Tax::calc_tax( (float) $fee->amount, $rates, false ) ) );
 	}
 
 	/**

@@ -34,6 +34,9 @@ final class ExtrasTest extends TestCase {
 	/** @var Extras */
 	private $extras;
 
+	/** @var int */
+	private $now = 1000;
+
 	protected function setUp(): void {
 		$this->store  = new class() implements ExtrasStore {
 			/** @var array<string, mixed> */
@@ -67,7 +70,10 @@ final class ExtrasTest extends TestCase {
 				return ( $this->quote )( $base );
 			},
 			function () use ( &$extras ): int {
-				return self::CART_MINOR + array_sum( array_column( $extras->fees( array( self::CART_MINOR ) ), 'amount_minor' ) );
+				return self::CART_MINOR + array_sum( array_column( $extras->fees( array( self::CART_MINOR ), 'SEK' ), 'amount_minor' ) );
+			},
+			function (): int {
+				return $this->now;
 			}
 		);
 
@@ -105,13 +111,21 @@ final class ExtrasTest extends TestCase {
 
 	public function test_repejo_is_asked_again_only_when_base_method_or_payer_type_changes(): void {
 		$this->extras->answer( self::POST, true );
-		$this->extras->fees( array( self::CART_MINOR ) );
+		$this->extras->fees( array( self::CART_MINOR ), 'SEK' );
 		$this->extras()->answer( self::POST, true );
 		$this->extras->answer( array_merge( self::POST, array( 'payment_method' => 'swish' ) ), true );
 		$this->extras->answer( array_merge( self::POST, array( 'payment_method' => 'swish', 'extra_gift' => '75' ) ), true );
 
 		$this->assertSame( array( 'card', 'swish', 'swish' ), array_column( $this->quotes, 'method' ) );
 		$this->assertSame( array( 34000, 34000, 36500 ), array_column( $this->quotes, 'base' ) );
+	}
+
+	public function test_a_quote_older_than_ten_minutes_is_asked_again(): void {
+		$this->extras->answer( self::POST, true );
+		$this->now += 600;
+		$this->extras->answer( self::POST, true );
+
+		$this->assertCount( 2, $this->quotes );
 	}
 
 	public function test_a_repejo_error_leaves_the_fee_off_and_reaches_the_caller(): void {
@@ -123,7 +137,7 @@ final class ExtrasTest extends TestCase {
 
 		$this->assertSame( 422, $answer['status'] );
 		$this->assertSame( 'invalid_payment_method', $answer['body']['error'] );
-		$this->assertSame( array( 'donation' ), array_column( $this->extras->fees( array( self::CART_MINOR ) ), 'line' ) );
+		$this->assertSame( array( 'donation' ), array_column( $this->extras->fees( array( self::CART_MINOR ), 'SEK' ), 'line' ) );
 	}
 
 	/**
