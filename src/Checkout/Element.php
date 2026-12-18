@@ -57,17 +57,7 @@ final class Element {
 		);
 	}
 
-	/**
-	 * A focus stop that checkout.js turns into a jump, so that Tab reaches
-	 * the element where it is shown rather than where it sits in the DOM.
-	 *
-	 * @param string $name "slot", "start" or "end".
-	 */
-	public static function focus_guard( string $name ): string {
-		return sprintf( '<span class="repejo-focus-guard" data-repejo-guard="%s" tabindex="0"></span>', esc_attr( $name ) );
-	}
-
-	private static function locale(): string {
+	public static function locale(): string {
 		return substr( determine_locale(), 0, 2 );
 	}
 }

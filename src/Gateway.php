@@ -11,6 +11,8 @@ declare(strict_types=1);
 
 namespace Repejo\WooCommerce;
 
+use Repejo\WooCommerce\Checkout\CheckoutPage;
+use Repejo\WooCommerce\Checkout\CheckoutPageDecision;
 use Repejo\WooCommerce\Checkout\Element;
 use Repejo\WooCommerce\Order\PaymentError;
 use Repejo\WooCommerce\Order\PaymentSessions;
@@ -88,22 +90,16 @@ abstract class Gateway extends \WC_Payment_Gateway {
 			echo wp_kses_post( wpautop( wptexturize( $description ) ) );
 		}
 
-		$slot = sprintf( '<div class="repejo-slot" data-repejo-gateway="%s">', esc_attr( $this->id ) );
-
-		if ( is_checkout_pay_page() ) {
-			$order = wc_get_order( absint( get_query_var( 'order-pay' ) ) );
-			if ( $order instanceof \WC_Order ) {
-				echo $slot; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-				Element::render( (string) $order->get_total(), (string) $order->get_currency(), $this->repejo_method );
-				echo '</div>';
-			}
+		if ( ! is_checkout_pay_page() ) {
 			return;
 		}
 
-		// The element itself is rendered once, outside #payment, and laid
-		// over the chosen gateway's slot: WooCommerce replaces #payment on
-		// every update_order_review, which would destroy an element inside it.
-		echo $slot . Element::focus_guard( 'slot' ) . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		$order = wc_get_order( absint( get_query_var( 'order-pay' ) ) );
+		if ( $order instanceof \WC_Order ) {
+			printf( '<div class="repejo-slot" data-repejo-gateway="%s">', esc_attr( $this->id ) );
+			Element::render( (string) $order->get_total(), (string) $order->get_currency(), $this->repejo_method );
+			echo '</div>';
+		}
 	}
 
 	/**
@@ -116,9 +112,11 @@ abstract class Gateway extends \WC_Payment_Gateway {
 			return array( 'result' => 'failure' );
 		}
 
-		if ( ! wp_doing_ajax() ) {
-			wc_add_notice( __( 'Betalningen kräver JavaScript. Aktivera JavaScript och försök igen.', 'repejo-woocommerce' ), 'error' );
-			return array( 'result' => 'failure' );
+		if ( CheckoutPageDecision::PAY_ON_ORDER_PAY === CheckoutPageDecision::payment_route( CheckoutPage::posted_from_page(), wp_doing_ajax() ) ) {
+			return array(
+				'result'   => 'success',
+				'redirect' => $order->get_checkout_payment_url(),
+			);
 		}
 
 		try {
@@ -135,8 +133,8 @@ abstract class Gateway extends \WC_Payment_Gateway {
 			);
 		}
 
-		// WooCommerce sets location to the redirect; a hash keeps the buyer on
-		// the page while the checkout script calls pay() with the session.
+		// checkout-form.js posts the order itself and pays with the session;
+		// the hash keeps the buyer on the page if anything follows the redirect.
 		return array(
 			'result'   => 'success',
 			'redirect' => '#repejo-pay',

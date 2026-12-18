@@ -14,9 +14,9 @@ test("Faktura för företag", async ({ buyer, page, backOffice }) => {
   const buyerCompany = company();
   await buyer.addToCart(PRODUCTS.vara100);
   await buyer.openCart();
-  await buyer.checkout({ company: buyerCompany });
+  await buyer.toPayment({ company: buyerCompany });
 
-  await buyer.choose("invoice");
+  await buyer.chooseMethod("invoice");
   await buyer.pay();
 
   const placed = await buyer.orderWithSession();
@@ -27,6 +27,8 @@ test("Faktura för företag", async ({ buyer, page, backOffice }) => {
   const onHold = await expectOrderStatus(placed.id, "on-hold");
   expect(onHold.receivableId).toMatch(/^rec_/);
   expect(onHold.gateway).toBe("repejo_invoice");
+  expect(onHold.company).toBe(buyerCompany.name);
+  expect(onHold.organisationNumber).toBe(VALID_ORGANISATION_NUMBER);
 
   await backOffice.markInvoicePaid(buyerCompany.name);
 
@@ -36,44 +38,27 @@ test("Faktura för företag", async ({ buyer, page, backOffice }) => {
   );
 });
 
-test("Fel kontrollsiffra i organisationsnumret", async ({ buyer, page }) => {
+test("Fel kontrollsiffra i organisationsnumret", async ({ buyer }) => {
   await buyer.addToCart(PRODUCTS.vara100);
   await buyer.openCart();
-  await buyer.checkout({ company: { name: "E2E Felbolaget AB", organisationNumber: "556016-0681" } });
+  await buyer.goToCheckout();
+  await buyer.fillDetails({ company: { name: "E2E Felbolaget AB", organisationNumber: "556016-0681" } });
 
-  await buyer.choose("invoice");
-  await buyer.pay();
+  await buyer.continue();
 
-  await expect(page.locator("#repejo_organisation_number_field .checkout-inline-error-message")).toHaveText(
-    "Organisationsnumret finns inte. Kontrollera att siffrorna stämmer.",
-  );
-  await expect(page.locator("#repejo_organisation_number")).toHaveAttribute("aria-invalid", "true");
+  await expect(buyer.fieldError("organisation_number")).toBeVisible();
+  await buyer.expectStep(1);
   expect(orderCountByEmail(buyer.email)).toBe(0);
 });
 
 test("Ingen faktura för privatpersoner", async ({ buyer }) => {
   await buyer.addToCart(PRODUCTS.vara100);
   await buyer.openCart();
-  await buyer.checkout();
+  await buyer.toPayment();
 
-  await expect(buyer.gateway("card")).toBeVisible();
-  await expect(buyer.gateway("swish")).toBeVisible();
-  await expect(buyer.gateway("invoice")).toHaveCount(0);
-});
-
-test("Företagsrutan avbockas efter fakturaval", async ({ buyer, page }) => {
-  await buyer.addToCart(PRODUCTS.vara100);
-  await buyer.openCart();
-  await buyer.checkout({ company: company() });
-  await buyer.choose("invoice");
-  await expect(buyer.gateway("invoice")).toBeChecked();
-
-  await page.locator("#repejo_is_company").uncheck();
-
-  await expect(buyer.gateway("invoice")).toHaveCount(0);
-  await expect(page.locator('input[name="payment_method"]:checked')).not.toHaveValue("repejo_invoice");
-  await buyer.choose("card");
-  await expect(buyer.cardNumber).toBeVisible();
+  await expect(buyer.method("card")).toBeVisible();
+  await expect(buyer.method("swish_onetime")).toBeVisible();
+  await expect(buyer.method("invoice")).toHaveCount(0);
 });
 
 test("Raderad faktura avbryter ordern", async ({ buyer, page, backOffice }) => {
@@ -81,8 +66,8 @@ test("Raderad faktura avbryter ordern", async ({ buyer, page, backOffice }) => {
   const before = stock(PRODUCTS.vara100.sku);
   await buyer.addToCart(PRODUCTS.vara100, 2);
   await buyer.openCart();
-  await buyer.checkout({ company: buyerCompany });
-  await buyer.choose("invoice");
+  await buyer.toPayment({ company: buyerCompany });
+  await buyer.chooseMethod("invoice");
   await buyer.pay();
   const placed = await buyer.orderWithSession();
   await expectOrderReceived(page, placed.id);

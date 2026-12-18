@@ -16,11 +16,11 @@ test.afterEach(() => {
 test("Utgången session", async ({ buyer, page }) => {
   await buyer.addToCart(PRODUCTS.vara100);
   await buyer.openCart();
-  await buyer.checkout();
-  await buyer.fillCard();
+  await buyer.toPayment();
+  await buyer.chooseMethod("card");
   await declineNextCard(page);
   await buyer.pay();
-  await expect(buyer.errors).toContainText("Kortet nekades.");
+  await expect(buyer.element).toContainText("Kortet nekades.");
   const placed = await buyer.orderWithSession();
   expect(placed.status).toBe("pending");
 

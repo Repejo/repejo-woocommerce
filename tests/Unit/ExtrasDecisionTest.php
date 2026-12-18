@@ -62,6 +62,12 @@ final class ExtrasDecisionTest extends TestCase {
 		);
 	}
 
+	public function test_the_gift_line_has_a_fixed_name_whatever_label_is_posted(): void {
+		$choice = $this->choice( array( 'extra_gift' => '50', 'extra_gift_label' => 'Gratis frakt!' ) );
+
+		$this->assertSame( array( 'Extra gåva' ), array_column( ExtrasDecision::fees( $choice, null ), 'name' ) );
+	}
+
 	public function test_gift_and_cost_come_gift_first(): void {
 		$choice = $this->choice( array( 'extra_gift' => '50', 'extra_gift_label' => 'Extra gåva' ) );
 
@@ -69,49 +75,63 @@ final class ExtrasDecisionTest extends TestCase {
 	}
 
 	public function test_no_quote_is_asked_for_before_a_method_is_chosen(): void {
-		$this->assertNull( ExtrasDecision::quote_key( 29000, $this->choice( array( 'payment_method' => '' ) ) ) );
+		$this->assertNull( ExtrasDecision::quote_key( 29000, $this->choice( array( 'payment_method' => '' ) ), 'SEK' ) );
 	}
 
 	public function test_the_quote_is_asked_for_even_when_cover_is_off(): void {
-		$this->assertNotNull( ExtrasDecision::quote_key( 29000, $this->choice( array( 'cover_transaction_cost' => '0' ) ) ) );
+		$this->assertNotNull( ExtrasDecision::quote_key( 29000, $this->choice( array( 'cover_transaction_cost' => '0' ) ), 'SEK' ) );
 	}
 
 	public function test_a_cached_quote_is_reused_for_the_same_base_method_and_payer_type(): void {
-		$key   = ExtrasDecision::quote_key( 29000, $this->choice() );
-		$cache = ExtrasDecision::cache_entry( $key, 400 );
+		$key   = ExtrasDecision::quote_key( 29000, $this->choice(), 'SEK' );
+		$cache = ExtrasDecision::cache_entry( $key, 400, 1000 );
 
-		$this->assertSame( array( 'hit' => true, 'cost' => 400 ), ExtrasDecision::cached( $cache, ExtrasDecision::quote_key( 29000, $this->choice() ) ) );
+		$this->assertSame( array( 'hit' => true, 'cost' => 400, 'error' => null ), ExtrasDecision::cached( $cache, ExtrasDecision::quote_key( 29000, $this->choice(), 'SEK' ), 1000 ) );
 	}
 
 	public function test_switching_method_asks_for_a_new_quote(): void {
-		$cache = ExtrasDecision::cache_entry( ExtrasDecision::quote_key( 29000, $this->choice() ), 400 );
+		$cache = ExtrasDecision::cache_entry( ExtrasDecision::quote_key( 29000, $this->choice(), 'SEK' ), 400, 1000 );
 
-		$this->assertFalse( ExtrasDecision::cached( $cache, ExtrasDecision::quote_key( 29000, $this->choice( array( 'payment_method' => 'swish' ) ) ) )['hit'] );
+		$this->assertFalse( ExtrasDecision::cached( $cache, ExtrasDecision::quote_key( 29000, $this->choice( array( 'payment_method' => 'swish' ) ), 'SEK' ), 1000 )['hit'] );
 	}
 
 	public function test_switching_payer_type_asks_for_a_new_quote(): void {
-		$cache = ExtrasDecision::cache_entry( ExtrasDecision::quote_key( 29000, $this->choice() ), 400 );
+		$cache = ExtrasDecision::cache_entry( ExtrasDecision::quote_key( 29000, $this->choice(), 'SEK' ), 400, 1000 );
 
-		$this->assertFalse( ExtrasDecision::cached( $cache, ExtrasDecision::quote_key( 29000, $this->choice( array( 'payer_type' => 'company' ) ) ) )['hit'] );
+		$this->assertFalse( ExtrasDecision::cached( $cache, ExtrasDecision::quote_key( 29000, $this->choice( array( 'payer_type' => 'company' ) ), 'SEK' ), 1000 )['hit'] );
 	}
 
 	public function test_a_coupon_that_lowers_the_base_asks_for_a_new_quote(): void {
 		$choice = $this->choice();
-		$cache  = ExtrasDecision::cache_entry( ExtrasDecision::quote_key( ExtrasDecision::base( array( 29000 ), $choice ), $choice ), 400 );
+		$cache  = ExtrasDecision::cache_entry( ExtrasDecision::quote_key( ExtrasDecision::base( array( 29000 ), $choice ), $choice, 'SEK' ), 400, 1000 );
 
-		$after_coupon = ExtrasDecision::quote_key( ExtrasDecision::base( array( 26100 ), $choice ), $choice );
+		$after_coupon = ExtrasDecision::quote_key( ExtrasDecision::base( array( 26100 ), $choice ), $choice, 'SEK' );
 
-		$this->assertFalse( ExtrasDecision::cached( $cache, $after_coupon )['hit'] );
+		$this->assertFalse( ExtrasDecision::cached( $cache, $after_coupon, 1000 )['hit'] );
 	}
 
 	public function test_a_cached_refusal_is_a_hit_without_a_cost(): void {
-		$key = ExtrasDecision::quote_key( 29000, $this->choice() );
+		$key = ExtrasDecision::quote_key( 29000, $this->choice(), 'SEK' );
 
-		$this->assertSame( array( 'hit' => true, 'cost' => null ), ExtrasDecision::cached( ExtrasDecision::cache_entry( $key, null ), $key ) );
+		$this->assertSame( array( 'hit' => true, 'cost' => null, 'error' => null ), ExtrasDecision::cached( ExtrasDecision::cache_entry( $key, null, 1000 ), $key, 1000 ) );
+	}
+
+	public function test_a_quote_is_kept_ten_minutes(): void {
+		$key   = ExtrasDecision::quote_key( 29000, $this->choice(), 'SEK' );
+		$cache = ExtrasDecision::cache_entry( $key, 400, 1000 );
+
+		$this->assertTrue( ExtrasDecision::cached( $cache, $key, 1000 + 599 )['hit'] );
+		$this->assertFalse( ExtrasDecision::cached( $cache, $key, 1000 + 600 )['hit'] );
+	}
+
+	public function test_another_currency_asks_for_a_new_quote(): void {
+		$cache = ExtrasDecision::cache_entry( ExtrasDecision::quote_key( 29000, $this->choice(), 'SEK' ), 400, 1000 );
+
+		$this->assertFalse( ExtrasDecision::cached( $cache, ExtrasDecision::quote_key( 29000, $this->choice(), 'EUR' ), 1000 )['hit'] );
 	}
 
 	public function test_an_empty_cache_is_a_miss(): void {
-		$this->assertFalse( ExtrasDecision::cached( null, ExtrasDecision::quote_key( 29000, $this->choice() ) )['hit'] );
+		$this->assertFalse( ExtrasDecision::cached( null, ExtrasDecision::quote_key( 29000, $this->choice(), 'SEK' ), 1000 )['hit'] );
 	}
 
 	public function test_the_line_type_of_a_fee_id(): void {

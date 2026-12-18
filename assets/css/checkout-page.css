@@ -1,0 +1,85 @@
+.repejo-checkout-page {
+	display: grid;
+	grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+	gap: 2.5rem;
+	align-items: start;
+}
+
+.repejo-checkout-page__form {
+	min-width: 0;
+}
+
+.repejo-checkout-page repejo-checkout-form {
+	display: block;
+}
+
+.repejo-checkout-page__summary {
+	position: sticky;
+	top: 1.5rem;
+	min-width: 0;
+	padding: 1.25rem 1.5rem;
+	border: 1px solid rgba(0, 0, 0, 0.1);
+	border-radius: 12px;
+}
+
+.repejo-checkout-page #customer_details,
+.repejo-checkout-page #payment .wc_payment_methods,
+.repejo-checkout-page #payment #place_order {
+	display: none !important;
+}
+
+.repejo-checkout-page #order_review_heading {
+	margin-top: 0;
+}
+
+.repejo-checkout-page__summary #order_review {
+	width: 100%;
+	float: none;
+}
+
+.repejo-checkout-page #payment {
+	padding: 0;
+	background: none;
+}
+
+.repejo-checkout-page #payment .form-row.place-order {
+	padding: 0;
+	margin: 0;
+}
+
+.repejo-checkout-page__summary table.shop_table {
+	width: 100%;
+	margin: 0;
+	table-layout: fixed;
+}
+
+.repejo-checkout-page__summary table.shop_table th,
+.repejo-checkout-page__summary table.shop_table td {
+	overflow-wrap: anywhere;
+}
+
+@media (max-width: 768px) {
+	.repejo-checkout-page {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 1.5rem;
+	}
+
+	.repejo-checkout-page__summary {
+		position: static;
+		order: -1;
+		padding: 1rem;
+	}
+
+	.repejo-checkout-page__summary table.shop_table {
+		font-size: 0.875rem;
+	}
+
+	.repejo-checkout-page__summary table.shop_table th,
+	.repejo-checkout-page__summary table.shop_table td {
+		padding: 0.5rem;
+	}
+
+	.repejo-checkout-page__summary table.shop_table tr > :first-child {
+		width: 60%;
+	}
+}

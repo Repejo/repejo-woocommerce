@@ -19,7 +19,10 @@ final class ExtrasDecision {
 
 	public const GIFT_ID   = 'repejo-extra-gift';
 	public const COST_ID   = 'repejo-transaction-cost';
-	public const COST_NAME = 'Transaktionskostnad';
+
+	public const QUOTE_SECONDS = 600;
+
+	public const FAILED_QUOTE_SECONDS = 30;
 
 	public const LINES = array(
 		self::GIFT_ID => 'donation',
@@ -39,40 +42,66 @@ final class ExtrasDecision {
 	/**
 	 * What a quote depends on, or null when there is nothing to quote yet.
 	 */
-	public static function quote_key( int $base_minor, ExtrasChoice $choice ): ?string {
+	public static function quote_key( int $base_minor, ExtrasChoice $choice, string $currency ): ?string {
 		if ( '' === $choice->payment_method ) {
 			return null;
 		}
 
-		return implode( '|', array( $base_minor, $choice->payment_method, $choice->payer_type ) );
+		return implode( '|', array( $base_minor, $currency, $choice->payment_method, $choice->payer_type ) );
 	}
 
 	/**
 	 * @param int|null $cost_minor The quoted cost, null when Repejo does not allow covering it.
-	 * @return array{key: string, cost: int|null}
+	 * @return array{key: string, cost: int|null, until: int}
 	 */
-	public static function cache_entry( string $key, ?int $cost_minor ): array {
+	public static function cache_entry( string $key, ?int $cost_minor, int $now ): array {
 		return array(
-			'key'  => $key,
-			'cost' => $cost_minor,
+			'key'   => $key,
+			'cost'  => $cost_minor,
+			'until' => $now + self::QUOTE_SECONDS,
 		);
 	}
 
 	/**
-	 * @param mixed $stored A cache_entry() from the session.
-	 * @return array{hit: bool, cost: int|null}
+	 * A quote Repejo failed to answer, kept briefly so that a buyer who keeps
+	 * changing the extras does not ask Repejo again on every change.
+	 *
+	 * @return array{key: string, cost: null, until: int, error: array{status: int, code: string}}
 	 */
-	public static function cached( $stored, string $key ): array {
-		if ( ! is_array( $stored ) || ( $stored['key'] ?? null ) !== $key ) {
+	public static function failure_entry( string $key, int $status, string $code, int $now ): array {
+		return array(
+			'key'   => $key,
+			'cost'  => null,
+			'until' => $now + self::FAILED_QUOTE_SECONDS,
+			'error' => array(
+				'status' => $status,
+				'code'   => $code,
+			),
+		);
+	}
+
+	/**
+	 * @param mixed $stored A cache_entry() or failure_entry() from the session.
+	 * @return array{hit: bool, cost: int|null, error: array{status: int, code: string}|null}
+	 */
+	public static function cached( $stored, string $key, int $now ): array {
+		if ( ! is_array( $stored ) || ( $stored['key'] ?? null ) !== $key || (int) ( $stored['until'] ?? 0 ) <= $now ) {
 			return array(
-				'hit'  => false,
-				'cost' => null,
+				'hit'   => false,
+				'cost'  => null,
+				'error' => null,
 			);
 		}
 
+		$error = $stored['error'] ?? null;
+
 		return array(
-			'hit'  => true,
-			'cost' => is_int( $stored['cost'] ?? null ) ? $stored['cost'] : null,
+			'hit'   => true,
+			'cost'  => is_int( $stored['cost'] ?? null ) ? $stored['cost'] : null,
+			'error' => is_array( $error ) ? array(
+				'status' => (int) ( $error['status'] ?? 0 ),
+				'code'   => (string) ( $error['code'] ?? '' ),
+			) : null,
 		);
 	}
 
@@ -83,10 +112,10 @@ final class ExtrasDecision {
 	public static function fees( ExtrasChoice $choice, ?int $cost_minor ): array {
 		$fees = array();
 		if ( $choice->gift_minor > 0 ) {
-			$fees[] = self::fee( self::GIFT_ID, $choice->gift_label, $choice->gift_minor );
+			$fees[] = self::fee( self::GIFT_ID, __( 'Extra gåva', 'repejo-woocommerce' ), $choice->gift_minor );
 		}
 		if ( $choice->cover && null !== $cost_minor && $cost_minor > 0 ) {
-			$fees[] = self::fee( self::COST_ID, self::COST_NAME, $cost_minor );
+			$fees[] = self::fee( self::COST_ID, __( 'Transaktionskostnad', 'repejo-woocommerce' ), $cost_minor );
 		}
 
 		return $fees;

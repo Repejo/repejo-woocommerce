@@ -40,6 +40,9 @@ export type OrderState = {
   paymentMethod: string;
   gateway: string;
   billing: { firstName: string; lastName: string; address1: string; postcode: string; city: string };
+  company: string;
+  organisationNumber: string;
+  fees: { name: string; total: string; line: string }[];
   meta: string;
   notes: string[];
 };
@@ -66,6 +69,9 @@ echo wp_json_encode( array(
     'postcode'  => $o->get_billing_postcode(),
     'city'      => $o->get_billing_city(),
   ),
+  'company'            => $o->get_billing_company(),
+  'organisationNumber' => (string) $o->get_meta( '_repejo_organisation_number' ),
+  'fees'          => array_values( array_map( function ( $f ) { return array( 'name' => $f->get_name(), 'total' => wc_format_decimal( $f->get_total(), 2 ), 'line' => (string) $f->get_meta( '_repejo_line' ) ); }, $o->get_items( 'fee' ) ) ),
   'meta'          => wp_json_encode( array_map( function ( $m ) { return $m->get_data(); }, $o->get_meta_data() ) ),
   'notes'         => array_map( function ( $n ) { return $n->content; }, wc_get_order_notes( array( 'order_id' => $o->get_id(), 'order' => 'ASC' ) ) ),
 ) );

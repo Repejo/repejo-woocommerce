@@ -4,8 +4,8 @@ import { expectOrderReceived, expectOrderStatus, PRODUCTS } from "../helpers/sho
 test("Kreditering", async ({ buyer, page, backOffice }) => {
   await buyer.addToCart(PRODUCTS.vara100);
   await buyer.openCart();
-  await buyer.checkout();
-  await buyer.choose("swish");
+  await buyer.toPayment();
+  await buyer.chooseMethod("swish_onetime");
   await buyer.pay();
   const placed = await buyer.orderWithSession();
   await expectOrderReceived(page, placed.id);

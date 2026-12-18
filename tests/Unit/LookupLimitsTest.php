@@ -39,10 +39,21 @@ final class LookupLimitsTest extends TestCase {
 		$this->assertFalse( ( new LookupLimits( $session, $ips, 1010 ) )->take( '203.0.113.99' ) );
 	}
 
-	public function test_allows_twenty_lookups_per_ip_in_an_hour(): void {
+	public function test_fifty_buyers_behind_one_address_each_get_their_lookups(): void {
 		$ips = $this->store();
 
-		for ( $i = 0; $i < 20; $i++ ) {
+		for ( $buyer = 0; $buyer < 50; $buyer++ ) {
+			$session = $this->store();
+			for ( $i = 0; $i < LookupLimits::PER_SESSION; $i++ ) {
+				$this->assertTrue( ( new LookupLimits( $session, $ips, 1000 ) )->take( '203.0.113.7' ) );
+			}
+		}
+	}
+
+	public function test_allows_per_ip_lookups_per_ip_in_an_hour(): void {
+		$ips = $this->store();
+
+		for ( $i = 0; $i < LookupLimits::PER_IP; $i++ ) {
 			$this->assertTrue( ( new LookupLimits( $this->store(), $ips, 1000 + $i ) )->take( '203.0.113.7' ) );
 		}
 
@@ -53,7 +64,7 @@ final class LookupLimitsTest extends TestCase {
 	public function test_the_ip_window_ends_an_hour_after_its_first_lookup(): void {
 		$ips = $this->store();
 
-		for ( $i = 0; $i < 20; $i++ ) {
+		for ( $i = 0; $i < LookupLimits::PER_IP; $i++ ) {
 			( new LookupLimits( $this->store(), $ips, 1000 + $i ) )->take( '203.0.113.7' );
 		}
 
@@ -76,7 +87,7 @@ final class LookupLimitsTest extends TestCase {
 		$session = $this->store();
 		$ips     = $this->store();
 
-		for ( $i = 0; $i < 20; $i++ ) {
+		for ( $i = 0; $i < LookupLimits::PER_IP; $i++ ) {
 			( new LookupLimits( $this->store(), $ips, 1000 ) )->take( '203.0.113.7' );
 		}
 

@@ -1,20 +1,18 @@
 import { confirms, declineNextCard, forgeCardPaid } from "../helpers/stripe";
 import { expect, test } from "../helpers/test";
 import { expectOrderReceived, expectOrderStatus, PRODUCTS } from "../helpers/shop";
-import { order, webhooksFor, type OrderState } from "../helpers/wp";
+import { webhooksFor, type OrderState } from "../helpers/wp";
 
-function transactionLines(state: OrderState) {
-  return webhooksFor(state).find((w) => w.type === "transaction.created")?.body?.data.order.order_lines;
+function transaction(state: OrderState) {
+  return webhooksFor(state).find((w) => w.type === "transaction.created")?.body?.data;
 }
 
 test("Kortköp", async ({ buyer, page }) => {
   await buyer.addToCart(PRODUCTS.vara100);
   await buyer.openCart();
-  await buyer.checkout();
+  await buyer.toPayment();
 
-  await expect(buyer.gateway("card").locator("xpath=following-sibling::label")).toHaveText("Kort");
-  await expect(buyer.element.locator('input[type="radio"]')).toHaveCount(0);
-  await buyer.fillCard();
+  await buyer.chooseMethod("card");
   await buyer.pay();
   await expect.poll(() => confirms(page)).toHaveLength(1);
   const placed = await buyer.orderWithSession();
@@ -24,8 +22,15 @@ test("Kortköp", async ({ buyer, page }) => {
   const paid = await expectOrderStatus(placed.id, "processing");
   expect(paid.paymentMethod).toBe("card");
   expect(paid.gateway).toBe("repejo");
+  expect(paid.billing).toEqual({
+    firstName: "Test",
+    lastName: "Köpare",
+    address1: "Testgatan 1",
+    postcode: "111 22",
+    city: "Stockholm",
+  });
   await expect
-    .poll(() => transactionLines(paid))
+    .poll(() => transaction(paid)?.order.order_lines)
     .toEqual([
       expect.objectContaining({ product_reference: PRODUCTS.vara100.sku, quantity: 1, total: "100.00" }),
     ]);
@@ -35,10 +40,10 @@ test("Rabatt och antal blir rätt rader", async ({ buyer, page }) => {
   await buyer.addToCart(PRODUCTS.vara50, 3);
   await buyer.openCart();
   await buyer.applyCoupon("e2e10");
-  await buyer.checkout();
-  await expect(buyer.element).toHaveAttribute("amount", "140.00");
+  await buyer.toPayment();
+  await expect(buyer.form).toHaveAttribute("amount", "140.00");
 
-  await buyer.fillCard();
+  await buyer.chooseMethod("card");
   await buyer.pay();
   await expect.poll(() => confirms(page)).toHaveLength(1);
   const placed = await buyer.orderWithSession();
@@ -48,7 +53,7 @@ test("Rabatt och antal blir rätt rader", async ({ buyer, page }) => {
   await expectOrderReceived(page, placed.id);
   const paid = await expectOrderStatus(placed.id, "processing");
   await expect
-    .poll(() => transactionLines(paid))
+    .poll(() => transaction(paid)?.order.order_lines)
     .toEqual([
       expect.objectContaining({
         product_reference: PRODUCTS.vara50.sku,
@@ -59,56 +64,22 @@ test("Rabatt och antal blir rätt rader", async ({ buyer, page }) => {
     ]);
 });
 
-test("Betalrutan överlever att kassan laddas om", async ({ buyer, page }) => {
-  await buyer.addToCart(PRODUCTS.vara100);
-  await buyer.openCart();
-  await buyer.checkout();
-  await buyer.fillCard();
-
-  const reviewUpdated = () => page.waitForResponse((r) => r.url().includes("wc-ajax=update_order_review"));
-  let updated = reviewUpdated();
-  // WooCommerce updates the checkout on typing in an address field, not on fill().
-  await page.locator("#billing_postcode").clear();
-  await page.locator("#billing_postcode").pressSequentially("41101");
-  await page.locator("#billing_city").click();
-  await updated;
-
-  updated = reviewUpdated();
-  await page.locator("a.showcoupon").click();
-  await page.locator("form.checkout_coupon #coupon_code").fill("e2e10");
-  await page.locator('form.checkout_coupon button[name="apply_coupon"]').click();
-  await updated;
-
-  await expect(buyer.element).toBeVisible();
-  await expect(buyer.element).toHaveAttribute("amount", "90.00");
-  await expect(buyer.gateway("card")).toBeChecked();
-  await expect(buyer.element).toHaveAttribute("method", "card");
-  await expect(buyer.cardNumber).toHaveValue("4242424242424242");
-  await buyer.pay();
-  await expect.poll(() => confirms(page)).toHaveLength(1);
-  const placed = await buyer.orderWithSession();
-  expect(placed.total).toBe("90.00");
-  await forgeCardPaid(placed.sessionToken, 9000);
-  await expectOrderReceived(page, placed.id);
-  await expectOrderStatus(placed.id, "processing");
-});
-
 test("Nekat kort och sedan Swish", async ({ buyer, page }) => {
   await buyer.addToCart(PRODUCTS.vara100);
   await buyer.openCart();
-  await buyer.checkout();
+  await buyer.toPayment();
 
-  await buyer.fillCard();
+  await buyer.chooseMethod("card");
   await declineNextCard(page);
   await buyer.pay();
 
-  await expect(buyer.errors).toContainText("Kortet nekades.");
+  await expect(buyer.element).toContainText("Kortet nekades.");
   await expect(page).toHaveURL(/\/checkout\/$/);
   const declined = await buyer.orderWithSession();
   expect(declined.status).toBe("pending");
   expect(declined.paid).toBe(false);
 
-  await buyer.choose("swish");
+  await buyer.chooseMethod("swish_onetime");
   await buyer.pay();
 
   await expectOrderReceived(page, declined.id);
@@ -123,17 +94,4 @@ test("Nekat kort och sedan Swish", async ({ buyer, page }) => {
         .map((w) => w.body?.data.id),
     )
     .toContain(declined.sessionId);
-});
-
-test("Ogiltigt telefonnummer", async ({ buyer, page }) => {
-  await buyer.addToCart(PRODUCTS.vara100);
-  await buyer.openCart();
-  await buyer.checkout({ phone: "12" });
-  await buyer.fillCard();
-  await buyer.pay();
-
-  await expect(page.locator("#billing_phone_field .checkout-inline-error-message")).toBeVisible();
-  await expect(page.locator("#billing_phone")).toHaveAttribute("aria-invalid", "true");
-  expect(await confirms(page)).toHaveLength(0);
-  expect(order(await buyer.orderId()).sessionIds).toEqual([]);
 });

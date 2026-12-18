@@ -78,4 +78,17 @@ export class BackOffice {
     await this.page.locator(`[data-credit-id="${receivableId}"]`).click();
     await expect(this.page.locator(`[data-credit-id="${receivableId}"]`)).toHaveCount(0);
   }
+
+  /** Turns the extra gift of the e2e checkout's Webbutikskassa card on or off. */
+  async setExtraGift(enabled: boolean): Promise<void> {
+    await this.gotoLive(`/checkouts/${env.checkoutId}/branding`);
+    const card = this.page.locator("#webshop_checkout_card");
+    const checkbox = card.getByLabel("Låt köparen lägga till en extra gåva i varukorgen");
+    if ((await checkbox.isChecked()) === enabled) return;
+    await checkbox.setChecked(enabled);
+    await this.page.locator("#branding_form").getByRole("button", { name: "Spara", exact: true }).click();
+    await expect(
+      this.page.locator("#branding_form").getByRole("button", { name: "Spara", exact: true }),
+    ).toBeDisabled();
+  }
 }

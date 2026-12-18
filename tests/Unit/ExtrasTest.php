@@ -9,6 +9,7 @@ use Repejo\WooCommerce\Api\ApiException;
 use Repejo\WooCommerce\Checkout\Extras;
 use Repejo\WooCommerce\Checkout\ExtrasChoice;
 use Repejo\WooCommerce\Checkout\ExtrasStore;
+use Repejo\WooCommerce\Company\CompanyFields;
 
 final class ExtrasTest extends TestCase {
 
@@ -33,6 +34,12 @@ final class ExtrasTest extends TestCase {
 
 	/** @var Extras */
 	private $extras;
+
+	/** @var int */
+	private $now = 1000;
+
+	/** @var bool */
+	private $applies = true;
 
 	protected function setUp(): void {
 		$this->store  = new class() implements ExtrasStore {
@@ -67,7 +74,13 @@ final class ExtrasTest extends TestCase {
 				return ( $this->quote )( $base );
 			},
 			function () use ( &$extras ): int {
-				return self::CART_MINOR + array_sum( array_column( $extras->fees( array( self::CART_MINOR ) ), 'amount_minor' ) );
+				return self::CART_MINOR + array_sum( array_column( $extras->fees( array( self::CART_MINOR ), 'SEK' ), 'amount_minor' ) );
+			},
+			function (): int {
+				return $this->now;
+			},
+			function (): bool {
+				return $this->applies;
 			}
 		);
 
@@ -105,13 +118,21 @@ final class ExtrasTest extends TestCase {
 
 	public function test_repejo_is_asked_again_only_when_base_method_or_payer_type_changes(): void {
 		$this->extras->answer( self::POST, true );
-		$this->extras->fees( array( self::CART_MINOR ) );
+		$this->extras->fees( array( self::CART_MINOR ), 'SEK' );
 		$this->extras()->answer( self::POST, true );
 		$this->extras->answer( array_merge( self::POST, array( 'payment_method' => 'swish' ) ), true );
 		$this->extras->answer( array_merge( self::POST, array( 'payment_method' => 'swish', 'extra_gift' => '75' ) ), true );
 
 		$this->assertSame( array( 'card', 'swish', 'swish' ), array_column( $this->quotes, 'method' ) );
 		$this->assertSame( array( 34000, 34000, 36500 ), array_column( $this->quotes, 'base' ) );
+	}
+
+	public function test_a_quote_older_than_ten_minutes_is_asked_again(): void {
+		$this->extras->answer( self::POST, true );
+		$this->now += 600;
+		$this->extras->answer( self::POST, true );
+
+		$this->assertCount( 2, $this->quotes );
 	}
 
 	public function test_a_repejo_error_leaves_the_fee_off_and_reaches_the_caller(): void {
@@ -123,7 +144,7 @@ final class ExtrasTest extends TestCase {
 
 		$this->assertSame( 422, $answer['status'] );
 		$this->assertSame( 'invalid_payment_method', $answer['body']['error'] );
-		$this->assertSame( array( 'donation' ), array_column( $this->extras->fees( array( self::CART_MINOR ) ), 'line' ) );
+		$this->assertSame( array( 'donation' ), array_column( $this->extras->fees( array( self::CART_MINOR ), 'SEK' ), 'line' ) );
 	}
 
 	/**
@@ -157,11 +178,23 @@ final class ExtrasTest extends TestCase {
 		$this->assertSame( 502, $this->extras->answer( self::POST, true )['status'] );
 	}
 
-	public function test_a_failed_quote_is_asked_again(): void {
+	public function test_a_failed_quote_is_answered_from_the_cache_for_thirty_seconds(): void {
 		$this->quote = static function (): int {
 			throw new ApiException( 0, 'http_error' );
 		};
 		$this->extras->answer( self::POST, true );
+		$this->now += 29;
+
+		$this->assertSame( 502, $this->extras->answer( self::POST, true )['status'] );
+		$this->assertCount( 1, $this->quotes );
+	}
+
+	public function test_a_failed_quote_is_asked_again_after_thirty_seconds(): void {
+		$this->quote = static function (): int {
+			throw new ApiException( 0, 'http_error' );
+		};
+		$this->extras->answer( self::POST, true );
+		$this->now += 30;
 		$this->quote = static function (): int {
 			return 400;
 		};
@@ -177,6 +210,83 @@ final class ExtrasTest extends TestCase {
 		$answer = $this->extras->answer( self::POST, true );
 
 		$this->assertSame( array( 'status' => 200, 'body' => array( 'amount' => '340.00', 'transaction_cost' => null ) ), $answer );
+	}
+
+	public function test_a_gift_that_is_not_a_number_is_a_400(): void {
+		$this->assertSame( 400, $this->extras->answer( array_merge( self::POST, array( 'extra_gift' => '1e9' ) ), true )['status'] );
+	}
+
+	public function test_without_repejos_checkout_page_there_are_no_fees_and_the_choice_is_forgotten(): void {
+		$this->extras->answer( self::POST, true );
+		$this->applies = false;
+
+		$this->assertSame( array(), $this->extras->fees( array( self::CART_MINOR ), 'SEK' ) );
+		$this->assertNull( $this->store->get( Extras::CHOICE_KEY ) );
+		$this->assertNull( $this->store->get( Extras::QUOTE_KEY ) );
+	}
+
+	/**
+	 * The checkout form as checkout-form.js posts it for self::POST.
+	 *
+	 * @param array<string, string> $override
+	 * @return array<string, string>
+	 */
+	private static function checkout_form( array $override = array() ): array {
+		return array_merge(
+			array(
+				Extras::POSTED_COVER  => '1',
+				Extras::POSTED_GIFT   => '50',
+				Extras::POSTED_METHOD => 'card',
+			),
+			$override
+		);
+	}
+
+	public function test_the_posted_choice_replaces_an_older_stored_one(): void {
+		$this->extras->answer( array_merge( self::POST, array( 'extra_gift' => '25', 'cover_transaction_cost' => '0' ) ), true );
+
+		$this->assertSame( array( 'status' => 'ok', 'field' => '' ), $this->extras->take_posted( self::checkout_form() ) );
+		$this->assertSame(
+			array( 'cover' => true, 'gift_minor' => 5000, 'payment_method' => 'card', 'payer_type' => 'private' ),
+			$this->store->get( Extras::CHOICE_KEY )
+		);
+	}
+
+	public function test_a_posted_method_other_than_the_quoted_one_is_refused_and_taken_for_the_next_quote(): void {
+		$this->extras->answer( self::POST, true );
+
+		$this->assertSame( array( 'status' => 'changed', 'field' => Extras::POSTED_METHOD ), $this->extras->take_posted( self::checkout_form( array( Extras::POSTED_METHOD => 'swish_onetime' ) ) ) );
+		$this->assertSame( 'swish_onetime', ExtrasChoice::from_session( $this->store->get( Extras::CHOICE_KEY ) )->payment_method );
+	}
+
+	public function test_a_posted_payer_type_other_than_the_quoted_one_is_refused(): void {
+		$this->extras->answer( self::POST, true );
+
+		$this->assertSame( array( 'status' => 'changed', 'field' => CompanyFields::CHECKBOX ), $this->extras->take_posted( self::checkout_form( array( CompanyFields::CHECKBOX => '1' ) ) ) );
+	}
+
+	public function test_another_method_without_a_covered_cost_is_taken(): void {
+		$this->extras->answer( array_merge( self::POST, array( 'cover_transaction_cost' => '0' ) ), true );
+
+		$this->assertSame( 'ok', $this->extras->take_posted( self::checkout_form( array( Extras::POSTED_COVER => '0', Extras::POSTED_METHOD => 'swish_onetime' ) ) )['status'] );
+	}
+
+	public function test_a_malformed_posted_choice_is_refused_and_keeps_the_stored_one(): void {
+		$this->extras->answer( self::POST, true );
+
+		$this->assertSame( 'malformed', $this->extras->take_posted( self::checkout_form( array( Extras::POSTED_GIFT => 'femtio' ) ) )['status'] );
+		$this->assertSame( 5000, ExtrasChoice::from_session( $this->store->get( Extras::CHOICE_KEY ) )->gift_minor );
+	}
+
+	public function test_a_session_gets_a_limited_number_of_answers(): void {
+		for ( $call = 0; $call < Extras::PER_SESSION; $call++ ) {
+			$this->assertSame( 200, $this->extras->answer( array_merge( self::POST, array( 'extra_gift' => (string) ( $call + 1 ) ) ), true )['status'] );
+		}
+
+		$answer = $this->extras->answer( array_merge( self::POST, array( 'extra_gift' => '999' ) ), true );
+
+		$this->assertSame( array( 429, 'too_many_requests' ), array( $answer['status'], $answer['body']['error'] ) );
+		$this->assertSame( Extras::PER_SESSION * 100, ExtrasChoice::from_session( $this->store->get( Extras::CHOICE_KEY ) )->gift_minor );
 	}
 
 	public function test_a_malformed_choice_is_a_400_and_keeps_the_stored_one(): void {

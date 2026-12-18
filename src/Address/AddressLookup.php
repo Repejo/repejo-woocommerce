@@ -1,11 +1,11 @@
 <?php
 /**
- * "Hämta adress via personnummer" on the classic checkout: an optional
- * Personnummer field with a "Hämta adress" button. The plugin asks Repejo for
- * the address server-side, keeps the real values in the WooCommerce session
- * and shows the buyer only masked values. When the order is placed, the real
- * values go into the billing fields; the personnummer is never stored on the
- * order.
+ * "Hämta adress via personnummer" on Repejo's checkout page: the element's
+ * "Hämta adress" calls the lookup here. The plugin asks Repejo for the
+ * address server-side, keeps the real values in the WooCommerce session and
+ * shows the buyer only masked values. When the order is placed with the
+ * fetched address, the real values go into the billing fields; the
+ * personnummer is never stored on the order.
  *
  * @package Repejo\WooCommerce
  */
@@ -31,8 +31,6 @@ final class AddressLookup {
 
 	public function register(): void {
 		add_filter( 'woocommerce_checkout_fields', array( $this, 'fields' ), 20 );
-		add_filter( 'woocommerce_form_field', array( $this, 'controls' ), 10, 2 );
-		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue' ) );
 		add_action( 'wc_ajax_' . self::AJAX_LOOKUP, array( $this, 'lookup' ) );
 		add_action( 'wc_ajax_' . self::AJAX_CLEAR, array( $this, 'clear' ) );
 		add_filter( 'woocommerce_checkout_posted_data', array( $this, 'posted_data' ) );
@@ -51,6 +49,8 @@ final class AddressLookup {
 	}
 
 	/**
+	 * The hidden field that says the order uses the fetched address.
+	 *
 	 * @param array<string, array<string, array<string, mixed>>> $fields
 	 * @return array<string, array<string, array<string, mixed>>>
 	 */
@@ -61,63 +61,26 @@ final class AddressLookup {
 		}
 
 		$fields['billing'][ FetchedAddress::FIELD ] = array(
-			'type'         => 'text',
-			'label'        => __( 'Personnummer', 'repejo-woocommerce' ),
-			'placeholder'  => __( 'ÅÅÅÅMMDD-NNNN', 'repejo-woocommerce' ),
-			'required'     => false,
-			'autocomplete' => 'off',
-			'class'        => array( 'form-row-wide', 'repejo-address-lookup' ),
-			'priority'     => 1,
+			'type'     => 'hidden',
+			'required' => false,
+			'default'  => '0',
 		);
 
 		return $fields;
 	}
 
 	/**
-	 * The "Hämta adress" button next to the Personnummer field, and the box
-	 * that shows the masked address after it.
+	 * What the checkout page needs to call the lookup.
 	 *
-	 * @param string $field Field HTML.
-	 * @param string $key   Field key.
+	 * @return array<string, mixed>
 	 */
-	public function controls( $field, $key ): string {
-		$field = (string) $field;
-		if ( FetchedAddress::FIELD !== $key ) {
-			return $field;
-		}
-
-		$controls = sprintf(
-			'<button type="button" class="button repejo-address-fetch">%s</button><span class="repejo-address-status" role="status" aria-live="polite"></span><span class="repejo-address-box" hidden><span class="repejo-address-lines"></span><a href="#" class="repejo-address-change">%s</a></span>',
-			esc_html__( 'Hämta adress', 'repejo-woocommerce' ),
-			esc_html__( 'Ändra adress', 'repejo-woocommerce' )
-		);
-
-		$end = strrpos( $field, '</p>' );
-
-		return false === $end ? $field . $controls : substr( $field, 0, $end ) . $controls . substr( $field, $end );
-	}
-
-	public function enqueue(): void {
-		if ( ! is_checkout() || is_checkout_pay_page() || is_order_received_page() || ! self::active() ) {
-			return;
-		}
-
-		wp_enqueue_style( 'repejo-wc-address', REPEJO_WC_URL . 'assets/css/address-lookup.css', array(), REPEJO_WC_VERSION );
-		wp_enqueue_script( 'repejo-wc-address', REPEJO_WC_URL . 'assets/js/address-lookup.js', array( 'jquery' ), REPEJO_WC_VERSION, true );
-		wp_localize_script(
-			'repejo-wc-address',
-			'repejoWcAddress',
-			array(
-				'lookupUrl'   => \WC_AJAX::get_endpoint( self::AJAX_LOOKUP ),
-				'lookupNonce' => wp_create_nonce( self::AJAX_LOOKUP ),
-				'clearUrl'    => \WC_AJAX::get_endpoint( self::AJAX_CLEAR ),
-				'clearNonce'  => wp_create_nonce( self::AJAX_CLEAR ),
-				'i18n'        => array(
-					'empty'    => __( 'Skriv ditt personnummer först.', 'repejo-woocommerce' ),
-					'fetching' => __( 'Hämtar adress …', 'repejo-woocommerce' ),
-					'failed'   => LookupMessage::for_code( 'request_failed' ),
-				),
-			)
+	public static function params(): array {
+		return array(
+			'lookupUrl'   => \WC_AJAX::get_endpoint( self::AJAX_LOOKUP ),
+			'lookupNonce' => wp_create_nonce( self::AJAX_LOOKUP ),
+			'clearUrl'    => \WC_AJAX::get_endpoint( self::AJAX_CLEAR ),
+			'clearNonce'  => wp_create_nonce( self::AJAX_CLEAR ),
+			'failed'      => LookupMessage::for_code( 'request_failed' ),
 		);
 	}
 
@@ -185,6 +148,12 @@ final class AddressLookup {
 	 * @return never
 	 */
 	private static function refuse( string $code, int $status ): void {
-		wp_send_json( array( 'message' => LookupMessage::for_code( $code ) ), $status );
+		wp_send_json(
+			array(
+				'error'   => $code,
+				'message' => LookupMessage::for_code( $code ),
+			),
+			$status
+		);
 	}
 }

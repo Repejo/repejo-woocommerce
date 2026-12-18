@@ -25,7 +25,7 @@ wp() {
 
 # The dev Stripe webhook secret and the seeded back-office login live in the
 # Repejo checkout, not here.
-STRIPE_WEBHOOK_SECRET="$(sed -n 's/.*STRIPE_WEBHOOK_SECRET = "\([^"]*\)".*/\1/p' "$REPEJO_DIR/playwright/tests/merchant_sim_payment_element.spec.ts" | head -1)"
+STRIPE_WEBHOOK_SECRET="$(grep -rh 'const STRIPE_WEBHOOK_SECRET = "' "$REPEJO_DIR/playwright/tests" | sed -n 's/.*STRIPE_WEBHOOK_SECRET = "\([^"]*\)".*/\1/p' | head -1)"
 SEEDS="$REPEJO_DIR/lib/repejo/merchant_sim/seeds.ex"
 REPEJO_EMAIL="$(sed -n 's/.*@primary_user_email "\([^"]*\)".*/\1/p' "$SEEDS" | head -1)"
 REPEJO_PASSWORD="$(sed -n 's/.*@seed_password "\([^"]*\)".*/\1/p' "$SEEDS" | head -1)"
@@ -62,12 +62,14 @@ const r = JSON.parse(process.argv[1]);
 process.stdout.write(JSON.stringify({
   enabled: "yes", title: "Kort", description: "", order_button_text: "Betala",
   environment: "test", api_token: r.api_token, checkout_id: r.checkout_id,
-  short_code: r.short_code, webhook_secret: r.webhook_secret, address_lookup: "yes",
+  short_code: r.short_code, webhook_secret: r.webhook_secret, address_lookup: "yes", checkout_page: "yes",
 }));' "$REPEJO_JSON" | wp option update woocommerce_repejo_settings --format=json
 wp option update woocommerce_repejo_swish_settings \
   '{"enabled":"yes","title":"Swish","description":"","order_button_text":"Betala"}' --format=json
 wp option update woocommerce_repejo_invoice_settings \
   '{"enabled":"yes","title":"Faktura","description":"","order_button_text":"Betala"}' --format=json
+# Repejo's checkout page takes over only when every gateway is Repejo's.
+wp option patch update woocommerce_bacs_settings enabled no >/dev/null 2>&1 || true
 wp option update repejo_dev_repejo_port "$REPEJO_PORT"
 wp option delete repejo_dev_mock_api >/dev/null 2>&1 || true
 wp option update repejo_dev_log_webhooks yes
@@ -88,6 +90,7 @@ product E2E-100 'E2E Vara 100' 100
 product E2E-50 'E2E Vara 50' 50
 product E2E-112 'E2E Swish väntar' 112
 product E2E-273 'E2E Swish långsam' 273
+product E2E-290 'E2E Get' 290
 if ! wp wc shop_coupon list --user=admin --code=e2e10 --field=id | grep -q .; then
 	wp wc shop_coupon create --user=admin --code=e2e10 --discount_type=fixed_cart --amount=10 >/dev/null
 fi

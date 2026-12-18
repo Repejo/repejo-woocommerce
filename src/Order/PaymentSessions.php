@@ -149,7 +149,7 @@ final class PaymentSessions {
 	 *
 	 * @throws PaymentError When that session may still be paid.
 	 */
-	private function end_previous_attempt( \WC_Order $order ): bool {
+	public function end_previous_attempt( \WC_Order $order ): bool {
 		$previous = (string) $order->get_meta( Meta::SESSION_ID );
 		if ( '' === $previous ) {
 			return true;
