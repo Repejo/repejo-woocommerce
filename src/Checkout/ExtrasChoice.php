@@ -20,7 +20,7 @@ final class ExtrasChoice {
 
 	public const PAYER_TYPES = array( 'private', 'company' );
 
-	public const MAX_GIFT_MINOR = 10000000;
+	public const MAX_GIFT_MINOR = 100000000;
 
 	/** @var bool */
 	public $cover;

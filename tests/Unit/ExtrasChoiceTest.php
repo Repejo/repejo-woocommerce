@@ -48,7 +48,7 @@ final class ExtrasChoiceTest extends TestCase {
 			'gift not a number'       => array( array( 'extra_gift' => 'femtio' ) ),
 			'gift negative'           => array( array( 'extra_gift' => '-50' ) ),
 			'gift zero'               => array( array( 'extra_gift' => '0' ) ),
-			'gift above 100 000'      => array( array( 'extra_gift' => '100000.01' ) ),
+			'gift above 1 000 000'    => array( array( 'extra_gift' => '1000000.01' ) ),
 			'gift past an integer'    => array( array( 'extra_gift' => '99999999999999999999' ) ),
 			'gift as an array'        => array( array( 'extra_gift' => array( '50' ) ) ),
 			'method not a method key' => array( array( 'payment_method' => 'card<script>' ) ),
@@ -70,6 +70,10 @@ final class ExtrasChoiceTest extends TestCase {
 		);
 
 		$this->assertNull( ExtrasChoice::from_post( $post ) );
+	}
+
+	public function test_takes_a_gift_of_1_000_000(): void {
+		$this->assertSame( 100000000, ExtrasChoice::from_post( array_merge( self::POST, array( 'extra_gift' => '1000000' ) ) )->gift_minor );
 	}
 
 	public function test_round_trips_through_the_session(): void {
