@@ -50,6 +50,12 @@
 .repejo-checkout-page__summary table.shop_table {
 	width: 100%;
 	margin: 0;
+	table-layout: fixed;
+}
+
+.repejo-checkout-page__summary table.shop_table th,
+.repejo-checkout-page__summary table.shop_table td {
+	overflow-wrap: anywhere;
 }
 
 @media (max-width: 768px) {
@@ -62,5 +68,18 @@
 		position: static;
 		order: -1;
 		padding: 1rem;
+	}
+
+	.repejo-checkout-page__summary table.shop_table {
+		font-size: 0.875rem;
+	}
+
+	.repejo-checkout-page__summary table.shop_table th,
+	.repejo-checkout-page__summary table.shop_table td {
+		padding: 0.5rem;
+	}
+
+	.repejo-checkout-page__summary table.shop_table tr > :first-child {
+		width: 60%;
 	}
 }

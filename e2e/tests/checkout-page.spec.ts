@@ -69,3 +69,24 @@ test.describe("Extra gåva avstängd", () => {
     await expect(buyer.extraGift).toHaveCount(0);
   });
 });
+
+test("Sammanställningen ryms i sitt kort på en mobil", async ({ buyer, page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await buyer.addToCart(PRODUCTS.get290);
+  await buyer.openCart();
+  await buyer.toPayment();
+  await buyer.chooseMethod("card");
+  await buyer.chooseExtras({ gift: 75, cover: true });
+  await expect(buyer.summary).toContainText("Transaktionskostnad");
+
+  const overflow = await page.evaluate(() => {
+    const card = document.querySelector(".repejo-checkout-page__summary") as HTMLElement;
+    const table = card.querySelector("table.shop_table") as HTMLElement;
+    const cardBox = card.getBoundingClientRect();
+    const tableBox = table.getBoundingClientRect();
+    const style = getComputedStyle(card);
+    const inner = cardBox.right - parseFloat(style.borderRightWidth) - parseFloat(style.paddingRight);
+    return { right: Math.max(0, tableBox.right - inner), scroll: card.scrollWidth - card.clientWidth };
+  });
+  expect(overflow).toEqual({ right: 0, scroll: 0 });
+});
