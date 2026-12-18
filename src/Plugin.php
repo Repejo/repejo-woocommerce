@@ -40,6 +40,7 @@ final class Plugin {
 		( new Checkout\ClassicCheckout() )->register();
 		( new Company\CompanyFields() )->register();
 		( new Address\AddressLookup() )->register();
+		Checkout\Extras::create()->register();
 		( new Webhook\WebhookController() )->register();
 		( new ThankYou() )->register();
 	}
