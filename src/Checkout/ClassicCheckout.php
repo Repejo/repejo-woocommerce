@@ -212,7 +212,7 @@ final class ClassicCheckout {
 		}
 		$order->delete_meta_data( Meta::CHOSEN_METHOD );
 		$order->calculate_totals( false );
-		$order->add_order_note( 'Transaktionskostnaden togs bort: köparen bytte betalsätt på sidan Betala för order.' );
+		$order->add_order_note( __( 'Transaktionskostnaden togs bort: köparen bytte betalsätt på sidan Betala för order.', 'repejo-woocommerce' ) );
 		$order->save();
 
 		return true;

@@ -19,7 +19,6 @@ final class ExtrasDecision {
 
 	public const GIFT_ID   = 'repejo-extra-gift';
 	public const COST_ID   = 'repejo-transaction-cost';
-	public const COST_NAME = 'Transaktionskostnad';
 
 	public const LINES = array(
 		self::GIFT_ID => 'donation',
@@ -86,7 +85,7 @@ final class ExtrasDecision {
 			$fees[] = self::fee( self::GIFT_ID, __( 'Extra gåva', 'repejo-woocommerce' ), $choice->gift_minor );
 		}
 		if ( $choice->cover && null !== $cost_minor && $cost_minor > 0 ) {
-			$fees[] = self::fee( self::COST_ID, self::COST_NAME, $cost_minor );
+			$fees[] = self::fee( self::COST_ID, __( 'Transaktionskostnad', 'repejo-woocommerce' ), $cost_minor );
 		}
 
 		return $fees;

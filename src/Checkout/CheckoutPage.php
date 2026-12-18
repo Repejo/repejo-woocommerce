@@ -113,7 +113,7 @@ final class CheckoutPage {
 	}
 
 	public function enqueue(): void {
-		if ( ! self::takeover() ) {
+		if ( ! self::takeover() || has_block( 'woocommerce/checkout', wc_get_page_id( 'checkout' ) ) ) {
 			return;
 		}
 

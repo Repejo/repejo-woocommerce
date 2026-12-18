@@ -118,6 +118,14 @@ gäller bara det betalsätt den räknades fram för. Byter köparen betalsätt p
 sidan Betala för order tas den bort, och köparen ser det nya beloppet innan hen
 betalar igen.
 
+Begränsningar:
+
+- Butikens valuta ska ha ören eller cent, som kronor och euro. Valutor utan
+  decimaler, till exempel yen, stöds inte.
+- Repejos kassasida fyller bara i WooCommerce egna faktureringsfält och
+  företagsfälten. Lägger ett annat tillägg till ett obligatoriskt fält i kassan
+  är fältet dolt, och ordern stoppas med fältets felmeddelande.
+
 ### Företag
 
 Tar checkouten i Repejo emot företag kan köparen välja **Företag** i Repejos
