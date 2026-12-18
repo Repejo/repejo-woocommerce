@@ -37,6 +37,9 @@ final class ExtrasTest extends TestCase {
 	/** @var int */
 	private $now = 1000;
 
+	/** @var bool */
+	private $applies = true;
+
 	protected function setUp(): void {
 		$this->store  = new class() implements ExtrasStore {
 			/** @var array<string, mixed> */
@@ -74,6 +77,9 @@ final class ExtrasTest extends TestCase {
 			},
 			function (): int {
 				return $this->now;
+			},
+			function (): bool {
+				return $this->applies;
 			}
 		);
 
@@ -207,6 +213,15 @@ final class ExtrasTest extends TestCase {
 
 	public function test_a_gift_that_is_not_a_number_is_a_400(): void {
 		$this->assertSame( 400, $this->extras->answer( array_merge( self::POST, array( 'extra_gift' => '1e9' ) ), true )['status'] );
+	}
+
+	public function test_without_repejos_checkout_page_there_are_no_fees_and_the_choice_is_forgotten(): void {
+		$this->extras->answer( self::POST, true );
+		$this->applies = false;
+
+		$this->assertSame( array(), $this->extras->fees( array( self::CART_MINOR ), 'SEK' ) );
+		$this->assertNull( $this->store->get( Extras::CHOICE_KEY ) );
+		$this->assertNull( $this->store->get( Extras::QUOTE_KEY ) );
 	}
 
 	public function test_a_session_gets_a_limited_number_of_answers(): void {

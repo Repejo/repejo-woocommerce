@@ -44,6 +44,9 @@ final class Extras {
 	/** @var callable(): int */
 	private $now;
 
+	/** @var callable(): bool */
+	private $applies;
+
 	/** @var int|null The cost quoted in the last fees() call. */
 	private $cost;
 
@@ -54,12 +57,14 @@ final class Extras {
 	 * @param callable(int, ExtrasChoice): int $quote       Repejo's transaction cost for a base in minor units.
 	 * @param callable(): int                  $recalculate Recalculates the cart and returns its total in minor units.
 	 * @param callable(): int                  $now         The time in seconds.
+	 * @param callable(): bool                 $applies     Whether the cart is paid on Repejo's checkout page.
 	 */
-	public function __construct( ExtrasStore $store, callable $quote, callable $recalculate, callable $now ) {
+	public function __construct( ExtrasStore $store, callable $quote, callable $recalculate, callable $now, callable $applies ) {
 		$this->store       = $store;
 		$this->quote       = $quote;
 		$this->recalculate = $recalculate;
 		$this->now         = $now;
+		$this->applies     = $applies;
 	}
 
 	public static function create(): self {
@@ -72,7 +77,8 @@ final class Extras {
 				WC()->cart->calculate_totals();
 				return Money::to_minor( WC()->cart->get_total( 'edit' ) );
 			},
-			'time'
+			'time',
+			array( CheckoutPage::class, 'cart_qualifies' )
 		);
 	}
 
@@ -95,11 +101,16 @@ final class Extras {
 	 * @return array<int, array{id: string, name: string, amount_minor: int, line: string}>
 	 */
 	public function fees( array $cart_minor, string $currency ): array {
-		$choice      = ExtrasChoice::from_session( $this->store->get( self::CHOICE_KEY ) );
-		$base        = ExtrasDecision::base( $cart_minor, $choice );
-		$key         = ExtrasDecision::quote_key( $base, $choice, $currency );
 		$this->cost  = null;
 		$this->error = null;
+		if ( ! ( $this->applies )() ) {
+			$this->forget();
+			return array();
+		}
+
+		$choice = ExtrasChoice::from_session( $this->store->get( self::CHOICE_KEY ) );
+		$base   = ExtrasDecision::base( $cart_minor, $choice );
+		$key    = ExtrasDecision::quote_key( $base, $choice, $currency );
 
 		if ( null !== $key ) {
 			$cached = ExtrasDecision::cached( $this->store->get( self::QUOTE_KEY ), $key, ( $this->now )() );
@@ -254,8 +265,11 @@ final class Extras {
 	}
 
 	public function forget(): void {
-		$this->store->set( self::CHOICE_KEY, null );
-		$this->store->set( self::QUOTE_KEY, null );
+		foreach ( array( self::CHOICE_KEY, self::QUOTE_KEY ) as $key ) {
+			if ( null !== $this->store->get( $key ) ) {
+				$this->store->set( $key, null );
+			}
+		}
 	}
 
 	/**

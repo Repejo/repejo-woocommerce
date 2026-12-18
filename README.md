@@ -113,7 +113,8 @@ och betalar sedan på sidan **Betala för order**.
 
 Om checkouten i Repejo låter köparen täcka transaktionskostnaden eller lägga
 till en extra gåva (kortet **Webbutikskassa** under checkoutens utseende),
-visas det i steg 2 och läggs som avgiftsrader på ordern. Transaktionskostnaden
+visas det i steg 2 och läggs som avgiftsrader på ordern. Avgiftsraderna finns
+bara när varukorgen betalas på Repejos kassasida; annars tas köparens val bort. Transaktionskostnaden
 gäller bara det betalsätt den räknades fram för. Byter köparen betalsätt på
 sidan Betala för order tas den bort, och köparen ser det nya beloppet innan hen
 betalar igen.

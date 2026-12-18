@@ -58,6 +58,19 @@ final class CheckoutPage {
 	}
 
 	/**
+	 * Whether this cart is paid on Repejo's checkout page, whatever page the
+	 * request is for: only then does it carry the extras' fees.
+	 */
+	public static function cart_qualifies(): bool {
+		return CheckoutPageDecision::takeover(
+			self::setting_on(),
+			CheckoutPageDecision::CHECKOUT,
+			self::available_gateways(),
+			WC()->cart ? WC()->cart->needs_shipping_address() : false
+		);
+	}
+
+	/**
 	 * Whether the posted checkout came from Repejo's checkout page.
 	 */
 	public static function posted_from_page(): bool {
