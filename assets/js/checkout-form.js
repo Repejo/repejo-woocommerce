@@ -28,6 +28,9 @@
 
 	var $body = $(document.body);
 	var returnUrl = null;
+	var extrasQueue = Promise.resolve();
+	var latestExtras = null;
+	var chosenExtras = null;
 
 	function post(url, data) {
 		return new Promise(function (resolve, reject) {
@@ -48,6 +51,14 @@
 
 	function setField(name, value) {
 		$form().find('[name="' + name + '"]').val(value);
+	}
+
+	function setHidden(name, value) {
+		var $field = $form().find('input[type="hidden"][name="' + name + '"]');
+		if ($field.length === 0) {
+			$field = $('<input type="hidden">').attr('name', name).appendTo($form());
+		}
+		$field.val(value);
 	}
 
 	/**
@@ -94,14 +105,15 @@
 		setField(FIELDS.organisationNumber, company ? company.organisation_number : '');
 		setField(FIELDS.paymentMethod, details.paymentMethod || '');
 
+		if (params.extras) {
+			setHidden(FIELDS.cover, chosenExtras && chosenExtras.coverTransactionCost ? '1' : '0');
+			setHidden(FIELDS.gift, chosenExtras && chosenExtras.extraGift !== null ? String(chosenExtras.extraGift) : '');
+		}
+
 		var gateway = params.gatewayOfMethod[details.paymentMethod];
 		if (!gateway) return false;
 		$form().find('input[name="payment_method"]').prop('checked', false);
-		var $gateway = $form().find('input[type="hidden"][name="payment_method"]');
-		if ($gateway.length === 0) {
-			$gateway = $('<input type="hidden" name="payment_method">').appendTo($form());
-		}
-		$gateway.val(gateway);
+		setHidden('payment_method', gateway);
 		return true;
 	}
 
@@ -154,17 +166,43 @@
 		);
 	}
 
-	function updateExtras(input) {
+	function postExtras(input) {
 		return post(params.extras.url, {
 			nonce: params.extras.nonce,
 			cover_transaction_cost: input.coverTransactionCost ? '1' : '0',
 			extra_gift: input.extraGift === null ? '' : String(input.extraGift),
 			payment_method: input.paymentMethod || '',
 			payer_type: input.company ? 'company' : 'private',
-		}).then(function (body) {
-			$body.trigger('update_checkout');
-			return { amount: body.amount, transactionCost: body.transaction_cost };
 		});
+	}
+
+	/**
+	 * One repejo_extras call at a time, in the order the element made them.
+	 * A call that a newer one replaced before its turn is not sent, and every
+	 * caller gets the newest call's answer.
+	 */
+	function updateExtras(input) {
+		chosenExtras = input;
+		var sent = extrasQueue.then(function () {
+			return latestExtras === answer ? postExtras(input) : null;
+		});
+		var answer = sent.then(
+			function (body) {
+				if (latestExtras !== answer) return latestExtras;
+				$body.trigger('update_checkout');
+				return { amount: body.amount, transactionCost: body.transaction_cost };
+			},
+			function (error) {
+				if (latestExtras !== answer) return latestExtras;
+				throw error;
+			}
+		);
+		latestExtras = answer;
+		extrasQueue = sent.then(
+			function () {},
+			function () {}
+		);
+		return answer;
 	}
 
 	function wire(el) {

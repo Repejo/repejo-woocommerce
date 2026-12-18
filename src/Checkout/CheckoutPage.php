@@ -148,6 +148,8 @@ final class CheckoutPage {
 					'company'            => CompanyFields::CHECKBOX,
 					'organisationNumber' => CompanyFields::ORGANISATION_NUMBER,
 					'paymentMethod'      => Extras::POSTED_METHOD,
+					'cover'              => Extras::POSTED_COVER,
+					'gift'               => Extras::POSTED_GIFT,
 				),
 				'i18n'            => array(
 					'orderFailed'       => __( 'Ordern kunde inte skickas. Försök igen.', 'repejo-woocommerce' ),

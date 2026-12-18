@@ -80,3 +80,62 @@ test("Extra gåva med Swish", async ({ buyer, page }) => {
       expect.objectContaining({ type: "donation", product_name: "Extra gåva", total: "50.00" }),
     ]);
 });
+
+test("Den senaste extra gåvan gäller när svaren kommer i fel ordning", async ({ buyer, page }) => {
+  await buyer.addToCart(PRODUCTS.get290);
+  await buyer.openCart();
+  await buyer.toPayment();
+  await buyer.chooseMethod("swish_onetime");
+
+  const isExtras = (url: URL) => url.searchParams.get("wc-ajax") === "repejo_extras";
+  let delayed = false;
+  await page.route(isExtras, async (route) => {
+    if (!delayed) {
+      delayed = true;
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+    }
+    await route.continue();
+  });
+  let answered = 0;
+  page.on("requestfinished", (request) => {
+    if (isExtras(new URL(request.url()))) answered += 1;
+  });
+
+  await buyer.extraGift.getByText("25", { exact: false }).first().click();
+  await buyer.extraGift.getByText("75", { exact: false }).first().click();
+  await expect.poll(() => answered, { timeout: 10_000 }).toBe(2);
+  await buyer.settled();
+
+  await expect(buyer.payButton).toHaveText(kr("365.00"));
+  await expect(buyer.summaryTotal).toHaveText(kr("365.00"));
+  await buyer.pay();
+  const placed = await buyer.orderWithSession();
+  expect(placed.fees).toEqual([{ name: "Extra gåva", total: "75.00", line: "donation" }]);
+});
+
+test("Ordern får de val köparen skickade även om ett äldre val sparades sist", async ({ buyer, page }) => {
+  await buyer.addToCart(PRODUCTS.get290);
+  await buyer.openCart();
+  await buyer.toPayment();
+  await buyer.chooseMethod("swish_onetime");
+  await buyer.chooseExtras({ gift: 75 });
+  await expect(buyer.payButton).toHaveText(kr("365.00"));
+
+  await page.evaluate(async () => {
+    const extras = (window as unknown as { repejoWcCheckoutForm: { extras: { url: string; nonce: string } } })
+      .repejoWcCheckoutForm.extras;
+    const body = new URLSearchParams({
+      nonce: extras.nonce,
+      cover_transaction_cost: "0",
+      extra_gift: "25",
+      payment_method: "swish_onetime",
+      payer_type: "private",
+    });
+    await fetch(extras.url, { method: "POST", body });
+  });
+
+  await buyer.pay();
+  const placed = await buyer.orderWithSession();
+  expect(placed.total).toBe("365.00");
+  expect(placed.fees).toEqual([{ name: "Extra gåva", total: "75.00", line: "donation" }]);
+});

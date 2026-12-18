@@ -9,6 +9,7 @@ use Repejo\WooCommerce\Api\ApiException;
 use Repejo\WooCommerce\Checkout\Extras;
 use Repejo\WooCommerce\Checkout\ExtrasChoice;
 use Repejo\WooCommerce\Checkout\ExtrasStore;
+use Repejo\WooCommerce\Company\CompanyFields;
 
 final class ExtrasTest extends TestCase {
 
@@ -222,6 +223,46 @@ final class ExtrasTest extends TestCase {
 		$this->assertSame( array(), $this->extras->fees( array( self::CART_MINOR ), 'SEK' ) );
 		$this->assertNull( $this->store->get( Extras::CHOICE_KEY ) );
 		$this->assertNull( $this->store->get( Extras::QUOTE_KEY ) );
+	}
+
+	/**
+	 * The checkout form as checkout-form.js posts it for self::POST.
+	 *
+	 * @param array<string, string> $override
+	 * @return array<string, string>
+	 */
+	private static function checkout_form( array $override = array() ): array {
+		return array_merge(
+			array(
+				Extras::POSTED_COVER  => '1',
+				Extras::POSTED_GIFT   => '50',
+				Extras::POSTED_METHOD => 'card',
+			),
+			$override
+		);
+	}
+
+	public function test_the_posted_choice_replaces_an_older_stored_one(): void {
+		$this->extras->answer( array_merge( self::POST, array( 'extra_gift' => '25', 'cover_transaction_cost' => '0' ) ), true );
+
+		$this->assertSame( array( 'status' => 'ok', 'field' => '' ), $this->extras->take_posted( self::checkout_form() ) );
+		$this->assertSame(
+			array( 'cover' => true, 'gift_minor' => 5000, 'payment_method' => 'card', 'payer_type' => 'private' ),
+			$this->store->get( Extras::CHOICE_KEY )
+		);
+	}
+
+	public function test_another_method_without_a_covered_cost_is_taken(): void {
+		$this->extras->answer( array_merge( self::POST, array( 'cover_transaction_cost' => '0' ) ), true );
+
+		$this->assertSame( 'ok', $this->extras->take_posted( self::checkout_form( array( Extras::POSTED_COVER => '0', Extras::POSTED_METHOD => 'swish_onetime' ) ) )['status'] );
+	}
+
+	public function test_a_malformed_posted_choice_is_refused_and_keeps_the_stored_one(): void {
+		$this->extras->answer( self::POST, true );
+
+		$this->assertSame( 'malformed', $this->extras->take_posted( self::checkout_form( array( Extras::POSTED_GIFT => 'femtio' ) ) )['status'] );
+		$this->assertSame( 5000, ExtrasChoice::from_session( $this->store->get( Extras::CHOICE_KEY ) )->gift_minor );
 	}
 
 	public function test_a_session_gets_a_limited_number_of_answers(): void {

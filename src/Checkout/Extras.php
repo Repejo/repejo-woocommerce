@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace Repejo\WooCommerce\Checkout;
 
 use Repejo\WooCommerce\Api\ApiException;
+use Repejo\WooCommerce\Company\CompanyFields;
 use Repejo\WooCommerce\Log;
 use Repejo\WooCommerce\Order\Meta;
 use Repejo\WooCommerce\Order\Money;
@@ -29,6 +30,8 @@ final class Extras {
 	public const CHOICE_KEY    = 'repejo_extras';
 	public const QUOTE_KEY     = 'repejo_transaction_cost_quote';
 	public const POSTED_METHOD = 'repejo_payment_method';
+	public const POSTED_COVER  = 'repejo_cover_transaction_cost';
+	public const POSTED_GIFT   = 'repejo_extra_gift';
 	public const CALLS_KEY     = 'repejo_extras_calls';
 	public const PER_SESSION   = 100;
 
@@ -84,6 +87,7 @@ final class Extras {
 
 	public function register(): void {
 		add_action( 'wc_ajax_' . self::AJAX, array( $this, 'ajax' ) );
+		add_action( 'woocommerce_checkout_process', array( $this, 'checkout_process' ) );
 		add_action( 'woocommerce_cart_calculate_fees', array( $this, 'add_fees' ), PHP_INT_MAX );
 		add_action( 'woocommerce_checkout_create_order_fee_item', array( $this, 'mark_fee_item' ), 10, 3 );
 		add_action( 'woocommerce_checkout_create_order', array( $this, 'save_method' ) );
@@ -176,6 +180,49 @@ final class Extras {
 				'transaction_cost' => null === $this->cost ? null : Money::format( $this->cost ),
 			),
 		);
+	}
+
+	/**
+	 * Takes the extras posted with the checkout form from Repejo's checkout
+	 * page as the buyer's choice, so the order has what the buyer submitted
+	 * even when an older repejo_extras call was saved last.
+	 *
+	 * @param array<string, mixed> $post Unslashed checkout form.
+	 * @return array{status: string, field: string} Status "ok" or "malformed".
+	 */
+	public function take_posted( array $post ): array {
+		$choice = ExtrasChoice::from_post(
+			array(
+				'cover_transaction_cost' => $post[ self::POSTED_COVER ] ?? null,
+				'extra_gift'             => $post[ self::POSTED_GIFT ] ?? null,
+				'payment_method'         => $post[ self::POSTED_METHOD ] ?? null,
+				'payer_type'             => CompanyFields::buyer_is_company( $post ) ? 'company' : 'private',
+			)
+		);
+		if ( null === $choice ) {
+			return array(
+				'status' => 'malformed',
+				'field'  => '',
+			);
+		}
+
+		$this->store->set( self::CHOICE_KEY, $choice->to_array() );
+
+		return array(
+			'status' => 'ok',
+			'field'  => '',
+		);
+	}
+
+	public function checkout_process(): void {
+		if ( ! self::active() || ! CheckoutPage::posted_from_page() ) {
+			return;
+		}
+
+		$taken = $this->take_posted( wp_unslash( $_POST ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- WooCommerce verified the checkout nonce.
+		if ( 'malformed' === $taken['status'] ) {
+			wc_add_notice( __( 'Vi kunde inte läsa extra gåva och transaktionskostnad. Ladda om sidan och försök igen.', 'repejo-woocommerce' ), 'error' );
+		}
 	}
 
 	public function ajax(): void {

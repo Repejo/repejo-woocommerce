@@ -222,9 +222,11 @@ tillfällen:
 - `addressLookup` och `clearAddress`: hämtar och tar bort adressen.
 - `updateExtras`: sparar extra gåva och transaktionskostnad i varukorgen och
   uppdaterar kassan. Beloppet kommer tillbaka som checkout-fragment
-  (`#repejo-amount`).
-- `placeOrder`: fyller i WooCommerce formulär med köparens uppgifter och
-  betalsättet och skickar kassan med AJAX. Servern skapar ordern och en
+  (`#repejo-amount`). Anropen görs ett i taget, och bara det senaste svaret
+  används.
+- `placeOrder`: fyller i WooCommerce formulär med köparens uppgifter,
+  betalsättet och valet av extra gåva och transaktionskostnad, och skickar
+  kassan med AJAX. Butiken räknar ordern på det valet. Servern skapar ordern och en
   betalsession i Repejo, och elementet betalar sessionen på sidan. Med en
   transaktionskostnad får sessionen bara betalas med det betalsätt kostnaden
   gäller. Ett fel från WooCommerce visas vid rätt fält i elementet.
