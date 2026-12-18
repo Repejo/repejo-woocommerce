@@ -132,4 +132,42 @@ final class ClientTest extends TestCase {
 			$this->assertStringNotContainsString( '19990909', $e->getMessage() );
 		}
 	}
+
+	public function test_quote_transaction_cost_posts_the_base_and_returns_the_cost_in_minor_units(): void {
+		$transport = $this->transport( array( 'status' => 200, 'body' => '{"transaction_cost":4.5}' ) );
+
+		$cost = ( new Client( $transport, 'https://test.repejo.se', 'secret-token' ) )->quote_transaction_cost( 'chk_1', 34000, 'SEK', 'card', 'private' );
+
+		$this->assertSame( 450, $cost );
+		$this->assertSame( array( 'POST', 'https://test.repejo.se/api/v1/transaction_cost_quote' ), array( $transport->requests[0]['method'], $transport->requests[0]['url'] ) );
+		$this->assertSame( 'Bearer secret-token', $transport->requests[0]['headers']['Authorization'] );
+		$this->assertSame( '{"checkout_id":"chk_1","amount":340,"currency":"SEK","payment_method":"card","payer_type":"private"}', $transport->requests[0]['body'] );
+	}
+
+	public function test_quote_transaction_cost_reads_a_whole_or_decimal_string_cost(): void {
+		$whole   = new Client( $this->transport( array( 'status' => 200, 'body' => '{"transaction_cost":4}' ) ), 'https://app.repejo.se', 't' );
+		$decimal = new Client( $this->transport( array( 'status' => 200, 'body' => '{"transaction_cost":"3.25"}' ) ), 'https://app.repejo.se', 't' );
+
+		$this->assertSame( 400, $whole->quote_transaction_cost( 'chk_1', 29050, 'SEK', 'swish', 'company' ) );
+		$this->assertSame( 325, $decimal->quote_transaction_cost( 'chk_1', 29050, 'SEK', 'swish', 'company' ) );
+	}
+
+	public function test_quote_transaction_cost_without_a_cost_is_an_error(): void {
+		$client = new Client( $this->transport( array( 'status' => 200, 'body' => '{}' ) ), 'https://app.repejo.se', 't' );
+
+		$this->expectException( ApiException::class );
+		$client->quote_transaction_cost( 'chk_1', 29000, 'SEK', 'card', 'private' );
+	}
+
+	public function test_quote_transaction_cost_raises_the_api_error_code(): void {
+		$client = new Client( $this->transport( array( 'status' => 422, 'body' => '{"error":"transaction_cost_not_allowed"}' ) ), 'https://app.repejo.se', 't' );
+
+		try {
+			$client->quote_transaction_cost( 'chk_1', 29000, 'SEK', 'card', 'private' );
+			$this->fail( 'expected ApiException' );
+		} catch ( ApiException $e ) {
+			$this->assertSame( 422, $e->status() );
+			$this->assertSame( 'transaction_cost_not_allowed', $e->error_code() );
+		}
+	}
 }

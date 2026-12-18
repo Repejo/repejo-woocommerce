@@ -9,6 +9,8 @@ declare(strict_types=1);
 
 namespace Repejo\WooCommerce\Api;
 
+use Repejo\WooCommerce\Order\Money;
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
@@ -91,6 +93,35 @@ final class Client {
 				'personal_identity_number' => $personal_identity_number,
 			)
 		);
+	}
+
+	/**
+	 * Repejo's transaction cost, in minor units, for paying $amount_minor with
+	 * the method: the fee the buyer can choose to cover.
+	 */
+	public function quote_transaction_cost( string $checkout_id, int $amount_minor, string $currency, string $payment_method, string $payer_type ): int {
+		$body = $this->call(
+			'POST',
+			'/api/v1/transaction_cost_quote',
+			array(
+				'checkout_id'    => $checkout_id,
+				'amount'         => Money::to_number( $amount_minor ),
+				'currency'       => $currency,
+				'payment_method' => $payment_method,
+				'payer_type'     => $payer_type,
+			)
+		);
+
+		$cost = $body['transaction_cost'] ?? null;
+		if ( is_float( $cost ) ) {
+			return (int) round( $cost * 100 );
+		}
+		$minor = Money::parse( $cost );
+		if ( null === $minor ) {
+			throw new ApiException( 200, 'invalid_response', 'missing transaction_cost' );
+		}
+
+		return $minor;
 	}
 
 	/**
