@@ -62,6 +62,12 @@ final class ExtrasDecisionTest extends TestCase {
 		);
 	}
 
+	public function test_the_gift_line_has_a_fixed_name_whatever_label_is_posted(): void {
+		$choice = $this->choice( array( 'extra_gift' => '50', 'extra_gift_label' => 'Gratis frakt!' ) );
+
+		$this->assertSame( array( 'Extra gåva' ), array_column( ExtrasDecision::fees( $choice, null ), 'name' ) );
+	}
+
 	public function test_gift_and_cost_come_gift_first(): void {
 		$choice = $this->choice( array( 'extra_gift' => '50', 'extra_gift_label' => 'Extra gåva' ) );
 

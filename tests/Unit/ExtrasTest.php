@@ -179,6 +179,10 @@ final class ExtrasTest extends TestCase {
 		$this->assertSame( array( 'status' => 200, 'body' => array( 'amount' => '340.00', 'transaction_cost' => null ) ), $answer );
 	}
 
+	public function test_a_gift_that_is_not_a_number_is_a_400(): void {
+		$this->assertSame( 400, $this->extras->answer( array_merge( self::POST, array( 'extra_gift' => '1e9' ) ), true )['status'] );
+	}
+
 	public function test_a_malformed_choice_is_a_400_and_keeps_the_stored_one(): void {
 		$this->extras->answer( self::POST, true );
 

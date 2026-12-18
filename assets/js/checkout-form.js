@@ -159,7 +159,6 @@
 			nonce: params.extras.nonce,
 			cover_transaction_cost: input.coverTransactionCost ? '1' : '0',
 			extra_gift: input.extraGift === null ? '' : String(input.extraGift),
-			extra_gift_label: input.extraGiftLabel || '',
 			payment_method: input.paymentMethod || '',
 			payer_type: input.company ? 'company' : 'private',
 		}).then(function (body) {

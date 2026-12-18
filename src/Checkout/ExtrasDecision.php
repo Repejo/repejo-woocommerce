@@ -83,7 +83,7 @@ final class ExtrasDecision {
 	public static function fees( ExtrasChoice $choice, ?int $cost_minor ): array {
 		$fees = array();
 		if ( $choice->gift_minor > 0 ) {
-			$fees[] = self::fee( self::GIFT_ID, $choice->gift_label, $choice->gift_minor );
+			$fees[] = self::fee( self::GIFT_ID, __( 'Extra gåva', 'repejo-woocommerce' ), $choice->gift_minor );
 		}
 		if ( $choice->cover && null !== $cost_minor && $cost_minor > 0 ) {
 			$fees[] = self::fee( self::COST_ID, self::COST_NAME, $cost_minor );

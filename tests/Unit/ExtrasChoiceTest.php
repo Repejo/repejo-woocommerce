@@ -24,7 +24,6 @@ final class ExtrasChoiceTest extends TestCase {
 			array(
 				'cover'          => true,
 				'gift_minor'     => 5000,
-				'gift_label'     => 'Extra gåva',
 				'payment_method' => 'swish',
 				'payer_type'     => 'company',
 			),
@@ -36,7 +35,6 @@ final class ExtrasChoiceTest extends TestCase {
 		$choice = ExtrasChoice::from_post( array_merge( self::POST, array( 'extra_gift' => '', 'extra_gift_label' => '', 'payment_method' => '' ) ) );
 
 		$this->assertSame( 0, $choice->gift_minor );
-		$this->assertSame( '', $choice->gift_label );
 		$this->assertSame( '', $choice->payment_method );
 	}
 
@@ -50,7 +48,8 @@ final class ExtrasChoiceTest extends TestCase {
 			'gift not a number'       => array( array( 'extra_gift' => 'femtio' ) ),
 			'gift negative'           => array( array( 'extra_gift' => '-50' ) ),
 			'gift zero'               => array( array( 'extra_gift' => '0' ) ),
-			'gift without a label'    => array( array( 'extra_gift_label' => '  ' ) ),
+			'gift above 100 000'      => array( array( 'extra_gift' => '100000.01' ) ),
+			'gift past an integer'    => array( array( 'extra_gift' => '99999999999999999999' ) ),
 			'gift as an array'        => array( array( 'extra_gift' => array( '50' ) ) ),
 			'method not a method key' => array( array( 'payment_method' => 'card<script>' ) ),
 			'unknown payer type'      => array( array( 'payer_type' => 'association' ) ),
