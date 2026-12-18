@@ -57,8 +57,28 @@ test("Okänt personnummer", async ({ buyer }) => {
 
   await buyer.fetchAddress(UNKNOWN);
 
-  await expect(buyer.form.locator("[data-rp-address-not-found]")).toBeVisible();
+  await expect(buyer.form.locator("[data-rp-address-not-found]")).toHaveText(
+    "We found no address. Please fill it in yourself.",
+  );
   await expect(buyer.form.locator("#address_street")).not.toHaveAttribute("readonly", "");
   await buyer.form.locator("#address_street").fill("Storgatan 1");
   await expect(buyer.form.locator("#address_street")).toHaveValue("Storgatan 1");
+});
+
+test("Fler adressuppslag än butiken tillåter", async ({ buyer }) => {
+  await buyer.addToCart(PRODUCTS.vara100);
+  await buyer.openCart();
+  await buyer.goToCheckout();
+
+  for (let lookup = 0; lookup < 5; lookup++) {
+    await buyer.fetchAddress(UNKNOWN);
+    await expect(buyer.form.locator("[data-rp-address-not-found]")).toHaveText(
+      "We found no address. Please fill it in yourself.",
+    );
+  }
+  await buyer.fetchAddress(UNKNOWN);
+
+  await expect(buyer.form.locator("[data-rp-address-not-found]")).toHaveText(
+    "Du har hämtat adresser för många gånger. Fyll i adressen själv.",
+  );
 });

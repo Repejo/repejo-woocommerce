@@ -148,6 +148,12 @@ final class AddressLookup {
 	 * @return never
 	 */
 	private static function refuse( string $code, int $status ): void {
-		wp_send_json( array( 'message' => LookupMessage::for_code( $code ) ), $status );
+		wp_send_json(
+			array(
+				'error'   => $code,
+				'message' => LookupMessage::for_code( $code ),
+			),
+			$status
+		);
 	}
 }

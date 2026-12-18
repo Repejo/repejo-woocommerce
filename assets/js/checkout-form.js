@@ -158,7 +158,7 @@
 				return { address: body.address };
 			},
 			function (body) {
-				return { error: 'lookup_failed', message: body.message || params.address.failed };
+				return { error: body.error || 'lookup_failed', message: body.message || params.address.failed };
 			}
 		);
 	}
