@@ -95,13 +95,36 @@ Klicka **Registrera domän för Apple Pay** på inställningssidan när API-nyck
 är sparad. Repejo registrerar då butikens domän så att Apple Pay visas i
 kassan.
 
+### Repejos kassasida
+
+**Repejos kassasida** (under **Repejo – kort**) är på från början. Kassan visar
+då Repejos kassa (`<repejo-checkout-form>`) i stället för WooCommerce
+kassaformulär, med WooCommerce ordersammanställning bredvid. Köparen fyller i
+sina uppgifter i steg 1 och väljer betalsätt och betalar i steg 2.
+
+Repejos kassasida visas bara när alla tre villkoren gäller:
+
+- Repejos betalsätt är de enda som är aktiva i kassan.
+- Köpet behöver ingen separat leveransadress.
+- Sidan är kassan, inte "Betala för order" eller tacksidan.
+
+Annars visas WooCommerce vanliga kassa. Köparen väljer där ett Repejo-betalsätt
+och betalar sedan på sidan **Betala för order**.
+
+Om checkouten i Repejo låter köparen täcka transaktionskostnaden eller lägga
+till en extra gåva (kortet **Webbutikskassa** under checkoutens utseende),
+visas det i steg 2 och läggs som avgiftsrader på ordern. Transaktionskostnaden
+gäller bara det betalsätt den räknades fram för. Byter köparen betalsätt på
+sidan Betala för order tas den bort, och köparen ser det nya beloppet innan hen
+betalar igen.
+
 ### Företag
 
-Kassan får en ruta **Jag handlar som företag**. När köparen bockar i den visas
-**Företagsnamn** och **Organisationsnummer** (NNNNNN-NNNN, kontrolleras med
-kontrollsiffra), och betalsättet **Faktura** visas i listan. Bockar köparen
-ur rutan försvinner Faktura igen. En order med faktura väntar (on-hold) tills
-fakturan är betald.
+Tar checkouten i Repejo emot företag kan köparen välja **Företag** i Repejos
+kassa och fylla i **Företagsnamn** och **Organisationsnummer** (NNNNNN-NNNN,
+kontrolleras med kontrollsiffra). Då visas betalsättet **Faktura**. En order
+med faktura väntar (on-hold) tills fakturan är betald. I WooCommerce vanliga
+kassa finns rutan **Jag handlar som företag** med samma fält.
 
 ### Hämta adress via personnummer
 
@@ -109,14 +132,11 @@ Bocka i **Hämta adress via personnummer** för att låta köparen fylla i sin
 adress med personnumret. Det fungerar bara när butiken ligger i Sverige och
 Repejo har slagit på adressuppslaget för checkouten. Kontakta Repejo för det.
 
-Kassan får då fältet **Personnummer** med knappen **Hämta adress** överst bland
-faktureringsuppgifterna. Fältet är frivilligt. Adressen hämtas bara när köparen
-klickar på knappen eller trycker Enter.
+Repejos kassasida får då fältet **Personnummer** med knappen **Hämta adress**.
+Fältet är frivilligt. WooCommerce vanliga kassa har inte fältet.
 
 - Köparen ser namn och adress delvis dolda, till exempel `A****s S******n`.
   Butiken skickar aldrig de riktiga uppgifterna till webbläsaren.
-- Adressfälten döljs. **Ändra adress** tar bort den hämtade adressen och visar
-  fälten igen.
 - När köparen betalar fyller butiken i den riktiga adressen på ordern. Har
   köparen ändrat personnumret efter hämtningen används inte den hämtade
   adressen.
@@ -128,7 +148,7 @@ klickar på knappen eller trycker Enter.
 
 ### WP Rocket
 
-Betalformuläret slutar fungera om WP Rocket fördröjer dess skript. Under
+Repejos kassa slutar fungera om WP Rocket fördröjer dess skript. Under
 **WP Rocket → Filoptimering → Fördröj JavaScript-körning**, lägg till i listan
 över undantag:
 
@@ -165,44 +185,43 @@ När tillägget är installerat dyker nya versioner upp under **Tillägg** med e
 | `Gateways\CardGateway`, `Gateways\SwishGateway`, `Gateways\InvoiceGateway` | Betalsätten `repejo` (kort, med kopplingens inställningar), `repejo_swish` och `repejo_invoice` (bara när köparen handlar som företag). |
 | `Settings` | Läser inställningarna för de delar som körs utanför `Gateway`, och vilket betalsätts-id som hör till vilken metod (`card`, `swish`, `invoice`). |
 | `Admin` | Rutan om saknade inställningar och "Registrera domän för Apple Pay". |
-| `Checkout\ClassicCheckout` | Lägger `<repejo-payment>` i kassan och på sidan "Betala för order", beloppet som checkout-fragment och AJAX-anropet för "Betala för order". |
+| `Checkout\CheckoutPage`, `Checkout\CheckoutPageDecision` | Repejos kassasida: när den ersätter kassaformuläret (`woocommerce_locate_template`, mallen `templates/checkout/form-checkout.php`), var ordern betalas, och när en transaktionskostnad tas bort på "Betala för order" (rena funktioner i `CheckoutPageDecision`). |
+| `Checkout\ClassicCheckout` | `<repejo-payment>` på sidan "Betala för order", beloppet som checkout-fragment och AJAX-anropet för "Betala för order". |
 | `Company\CompanyFields`, `Company\OrganisationNumber` | "Jag handlar som företag" och kontrollen av organisationsnumret. |
-| `Address\AddressLookup` | Fältet Personnummer, AJAX-anropen för att hämta och ta bort adressen och att fylla i den riktiga adressen när köparen betalar. |
+| `Address\AddressLookup` | AJAX-anropen för att hämta och ta bort adressen och att fylla i den riktiga adressen när köparen betalar. |
 | `Address\FetchedAddress`, `Address\Mask`, `Address\LookupLimits`, `Address\LookupMessage` | Den hämtade adressen, de dolda tecknen, gränserna per besök och IP-adress och felmeddelandena (rena funktioner). |
 | `Order\SessionPayloadBuilder` | Ordern som anrop till `POST /api/v1/payment_session` (ren funktion). |
 | `Order\PaymentSessions` | Skapar betalsessionen, avbryter föregående försök och läser sessionens status. |
 | `Webhook\SignatureVerifier`, `Webhook\EventMapper` | Kontrollerar `Repejo-Signature` och bestämmer vad en händelse gör med ordern (rena funktioner). |
 | `Webhook\WebhookController` | `POST /wp-json/repejo/v1/webhook`. |
 | `ThankYou` | Visar betalningens status på tacksidan om ordern inte är betald ännu. |
+| `assets/js/checkout-form.js` | Svarar på `<repejo-checkout-form>`s anrop: adressuppslaget, extra gåva och transaktionskostnad, och ordern. |
 | `assets/js/element.js` | Den enda filen som känner till `<repejo-payment>`s gränssnitt. |
-| `assets/js/checkout.js` | Placerar betalformuläret och kör betalningen i kassan och på "Betala för order". |
+| `assets/js/order-pay.js` | Kör betalningen på sidan "Betala för order". |
 
 ### Så fungerar kassan
 
-WooCommerce byter ut betalsätten (`#payment`) varje gång kassan uppdateras,
-till exempel när köparen ändrar adress. Betalformuläret skulle då laddas om.
-Därför ritas `<repejo-payment>` en gång utanför `#payment`
-(`woocommerce_review_order_after_payment`) och läggs med CSS ovanpå en tom
-plats (`.repejo-slot[data-repejo-gateway="<id>"]`) i det valda betalsättet.
-Elementets attribut `method` (`card`, `swish` eller `invoice`) följer det
-valda betalsättet, så elementet visar bara den metoden. Beloppet kommer som
-ett checkout-fragment (`#repejo-amount`). På sidan "Betala för order" har
-varje betalsätt ett eget element i sin plats.
+På Repejos kassasida ligger WooCommerce kassaformulär kvar, med
+faktureringsfälten och betalsätten dolda; ordersammanställningen syns bredvid
+`<repejo-checkout-form>`. Elementet anropar `checkout-form.js` vid fyra
+tillfällen:
 
-Att flytta elementet in i platsen skulle ladda om Stripes iframes. I
-stället styr osynliga fokusstopp (`.repejo-focus-guard`) tabbordningen så att
-den följer skärmen: Tab från Repejo-valet går in i betalformuläret, Tab ut ur
-formuläret går till det som står under det i `#payment`, och Shift-Tab går
-samma väg tillbaka. När ett annat betalsätt är valt är formuläret `inert`.
+- `addressLookup` och `clearAddress`: hämtar och tar bort adressen.
+- `updateExtras`: sparar extra gåva och transaktionskostnad i varukorgen och
+  uppdaterar kassan. Beloppet kommer tillbaka som checkout-fragment
+  (`#repejo-amount`).
+- `placeOrder`: fyller i WooCommerce formulär med köparens uppgifter och
+  betalsättet och skickar kassan med AJAX. Servern skapar ordern och en
+  betalsession i Repejo, och elementet betalar sessionen på sidan. Med en
+  transaktionskostnad får sessionen bara betalas med det betalsätt kostnaden
+  gäller. Ett fel från WooCommerce visas vid rätt fält i elementet.
 
-När köparen klickar på köpknappen kontrollerar skriptet formuläret
-(`validate()`), skickar kassan, och servern skapar ordern och en betalsession i
-Repejo. Svaret pekar på `#repejo-pay`, så sidan ligger kvar medan skriptet
-anropar `pay()`. Medan `pay()` pågår är kassan låst så att den inte kan
-skickas två gånger, men betalformuläret ligger ovanpå låsningen: köparen kan
-avbryta Swish, skriva in ett mobilnummer eller byta betalsätt. Lyckas
-betalningen går köparen till tacksidan; annars visas ett fel och köparen kan
-försöka igen. Ett nytt försök avbryter föregående session i Repejo.
+Lyckas betalningen går köparen till tacksidan; annars visas ett fel och köparen
+kan försöka igen. Ett nytt försök avbryter föregående session i Repejo.
+
+I WooCommerce vanliga kassa skapas bara ordern, och köparen skickas till sidan
+"Betala för order". Där har varje betalsätt ett eget `<repejo-payment>`, och
+köpknappen skapar sessionen och betalar.
 
 Anropet som skapar sessionen har en `Idempotency-Key` (`<order_key>-<försök>`).
 Fick anropet inget svar och skickas samma innehåll igen, används samma nyckel,
@@ -262,8 +281,9 @@ organisationsnumret och API-klienten. CI (`.github/workflows/ci.yml`) kör
 
 `e2e/` kör köpen i en riktig WooCommerce (Docker-miljön ovan) mot en lokal
 Repejo-utvecklingsserver, med Playwright: de tre betalsätten Kort, Swish och
-Faktura, rabatt, adress via personnummer, kreditering, borttagen faktura,
-utgången session och felfallen. Stripe.js byts
+Faktura på Repejos kassasida, transaktionskostnad och extra gåva, rabatt,
+adress via personnummer, WooCommerce vanliga kassa med Betala för order,
+kreditering, borttagen faktura, utgången session och felfallen. Stripe.js byts
 mot en attrapp, och ett kortköp blir betalt av en signerad
 `payment_intent.succeeded` som testet skickar till Repejo.
 
@@ -279,7 +299,8 @@ npx playwright test
 
 `setup.sh` startar butiken, skapar checkouten "E2E WooCommerce" med
 adressuppslag och en webhook i Repejo (`repejo-setup.exs` via
-`task run-script-attached`), slår på alla tre betalsätten och skriver värdena
+`task run-script-attached`), slår på alla tre betalsätten och Repejos kassasida, stänger av
+WooCommerce banköverföring och skriver värdena
 till `e2e/.env.local`. Adressuppslaget svarar från Repejos NuSvar-attrapp. Den går att köra igen.
 Inga nycklar eller lösenord ligger i det här repot: Stripes webhook-hemlighet
 och inloggningen till Repejos back office läses från `REPEJO_DIR`.
