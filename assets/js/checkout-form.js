@@ -74,6 +74,10 @@
 		Array.prototype.forEach.call(notices, function (notice) {
 			if (seen.some(function (outer) { return outer.contains(notice); })) return;
 			seen.push(notice);
+			if (notice.querySelector('a.wc-backward')) {
+				general.push(params.i18n.cartEmpty);
+				return;
+			}
 			var text = $.trim(notice.textContent || '');
 			if (!text) return;
 			var key = ELEMENT_KEY_OF_FIELD[notice.getAttribute('data-id') || ''];

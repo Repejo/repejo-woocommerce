@@ -90,3 +90,20 @@ test("Sammanställningen ryms i sitt kort på en mobil", async ({ buyer, page })
   });
   expect(overflow).toEqual({ right: 0, scroll: 0 });
 });
+
+test("Varukorgen tömdes i en annan flik", async ({ buyer, page, context }) => {
+  await buyer.addToCart(PRODUCTS.get290);
+  await buyer.openCart();
+  await buyer.toPayment();
+  await buyer.chooseMethod("card");
+
+  const other = await context.newPage();
+  await other.goto("/cart/");
+  await other.locator(".woocommerce-cart-form a.remove").first().click();
+  await expect(other.getByText("Your cart is currently empty.")).toBeVisible();
+  await other.close();
+
+  await buyer.pay();
+  await expect(buyer.form).toContainText("Varukorgen är tom. Ladda om sidan.");
+  await expect(buyer.form).not.toContainText("Return to shop");
+});

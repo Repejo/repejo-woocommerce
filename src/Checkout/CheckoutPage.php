@@ -165,6 +165,7 @@ final class CheckoutPage {
 				'i18n'            => array(
 					'orderFailed'       => __( 'Ordern kunde inte skickas. Försök igen.', 'repejo-woocommerce' ),
 					'methodUnavailable' => __( 'Betalsättet går inte att använda här. Välj ett annat.', 'repejo-woocommerce' ),
+					'cartEmpty'         => __( 'Varukorgen är tom. Ladda om sidan.', 'repejo-woocommerce' ),
 				),
 			)
 		);
