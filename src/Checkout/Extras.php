@@ -56,6 +56,9 @@ final class Extras {
 	/** @var ApiException|null Why the last fees() call has no cost. */
 	private $error;
 
+	/** @var bool Whether this request is a repejo_extras call. */
+	private $answering = false;
+
 	/**
 	 * @param callable(int, ExtrasChoice): int $quote       Repejo's transaction cost for a base in minor units.
 	 * @param callable(): int                  $recalculate Recalculates the cart and returns its total in minor units.
@@ -250,7 +253,8 @@ final class Extras {
 			wp_send_json( array( 'error' => 'extras_not_enabled' ), 400 );
 		}
 
-		$answer = $this->answer( wp_unslash( $_POST ), $nonce_ok ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		$this->answering = true;
+		$answer          = $this->answer( wp_unslash( $_POST ), $nonce_ok ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
 		if ( null !== $this->error ) {
 			Log::warning( 'Transaction cost quote failed: ' . $this->error->getMessage() );
 		}
@@ -262,7 +266,7 @@ final class Extras {
 	 * @param \WC_Cart $cart Cart whose fees are being calculated.
 	 */
 	public function add_fees( $cart ): void {
-		if ( ! $cart instanceof \WC_Cart || $cart->is_empty() || ! self::active() ) {
+		if ( ! $cart instanceof \WC_Cart || $cart->is_empty() || ! self::active() || ! ( $this->answering || is_checkout() ) ) {
 			return;
 		}
 

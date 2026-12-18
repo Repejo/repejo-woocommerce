@@ -139,3 +139,23 @@ test("Ordern får de val köparen skickade även om ett äldre val sparades sist
   expect(placed.total).toBe("365.00");
   expect(placed.fees).toEqual([{ name: "Extra gåva", total: "75.00", line: "donation" }]);
 });
+
+test("Ett nytt besök på kassan börjar utan extra gåva och avgift", async ({ buyer, page }) => {
+  await buyer.addToCart(PRODUCTS.get290);
+  await buyer.openCart();
+  await buyer.toPayment();
+  await buyer.chooseMethod("card");
+  await buyer.chooseExtras({ gift: 75, cover: true });
+  await expect(buyer.summary).toContainText("Extra gåva");
+
+  await page.goto("/cart/");
+  await expect(page.locator(".cart_totals")).not.toContainText("Extra gåva");
+  await expect(page.locator(".cart_totals")).not.toContainText("Transaktionskostnad");
+
+  await page.goto("/checkout/");
+  await buyer.idle();
+  await expect(buyer.summary).not.toContainText("Extra gåva");
+  await expect(buyer.summary).not.toContainText("Transaktionskostnad");
+  await expect(buyer.summaryTotal).toHaveText(kr("290.00"));
+  await expect(buyer.form).toHaveAttribute("amount", "290.00");
+});

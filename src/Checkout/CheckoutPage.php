@@ -35,6 +35,17 @@ final class CheckoutPage {
 	public function register(): void {
 		add_filter( 'woocommerce_locate_template', array( $this, 'locate_template' ), 10, 2 );
 		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue' ) );
+		add_action( 'template_redirect', array( $this, 'start_fresh' ) );
+	}
+
+	/**
+	 * <repejo-checkout-form> starts without extras, so a newly rendered
+	 * checkout page forgets the extras chosen on an earlier one.
+	 */
+	public function start_fresh(): void {
+		if ( is_checkout() && ! is_wc_endpoint_url() && self::takeover() ) {
+			Extras::create()->forget();
+		}
 	}
 
 	public static function setting_on(): bool {
