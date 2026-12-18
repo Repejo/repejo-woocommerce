@@ -145,9 +145,10 @@ Fältet är frivilligt. WooCommerce vanliga kassa har inte fältet.
 
 - Köparen ser namn och adress delvis dolda, till exempel `A****s S******n`.
   Butiken skickar aldrig de riktiga uppgifterna till webbläsaren.
-- När köparen betalar fyller butiken i den riktiga adressen på ordern. Har
-  köparen ändrat personnumret efter hämtningen används inte den hämtade
-  adressen.
+- När köparen betalar fyller butiken i den riktiga adressen på ordern. Ändrar
+  köparen personnumret efter hämtningen tar Repejos kassa i webbläsaren bort
+  den hämtade adressen, och köparen hämtar en ny eller fyller i adressen själv.
+  Butiken kontrollerar inte själv att personnumret är detsamma.
 - Personnumret sparas inte på ordern.
 - En köpare kan hämta adresser 5 gånger per besök, och 20 gånger per timme från
   samma IP-adress. Repejo har en egen gräns per organisation.
