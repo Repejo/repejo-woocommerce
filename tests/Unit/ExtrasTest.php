@@ -252,6 +252,19 @@ final class ExtrasTest extends TestCase {
 		);
 	}
 
+	public function test_a_posted_method_other_than_the_quoted_one_is_refused_and_taken_for_the_next_quote(): void {
+		$this->extras->answer( self::POST, true );
+
+		$this->assertSame( array( 'status' => 'changed', 'field' => Extras::POSTED_METHOD ), $this->extras->take_posted( self::checkout_form( array( Extras::POSTED_METHOD => 'swish_onetime' ) ) ) );
+		$this->assertSame( 'swish_onetime', ExtrasChoice::from_session( $this->store->get( Extras::CHOICE_KEY ) )->payment_method );
+	}
+
+	public function test_a_posted_payer_type_other_than_the_quoted_one_is_refused(): void {
+		$this->extras->answer( self::POST, true );
+
+		$this->assertSame( array( 'status' => 'changed', 'field' => CompanyFields::CHECKBOX ), $this->extras->take_posted( self::checkout_form( array( CompanyFields::CHECKBOX => '1' ) ) ) );
+	}
+
 	public function test_another_method_without_a_covered_cost_is_taken(): void {
 		$this->extras->answer( array_merge( self::POST, array( 'cover_transaction_cost' => '0' ) ), true );
 

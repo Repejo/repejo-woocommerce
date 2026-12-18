@@ -226,7 +226,9 @@ tillfällen:
   används.
 - `placeOrder`: fyller i WooCommerce formulär med köparens uppgifter,
   betalsättet och valet av extra gåva och transaktionskostnad, och skickar
-  kassan med AJAX. Butiken räknar ordern på det valet. Servern skapar ordern och en
+  kassan med AJAX. Butiken räknar ordern på det valet. Gällde den täckta
+  transaktionskostnaden ett annat betalsätt eller en annan köpartyp än det
+  köparen skickar, stoppas ordern och kassan räknas om. Servern skapar ordern och en
   betalsession i Repejo, och elementet betalar sessionen på sidan. Med en
   transaktionskostnad får sessionen bara betalas med det betalsätt kostnaden
   gäller. Ett fel från WooCommerce visas vid rätt fält i elementet.

@@ -187,8 +187,13 @@ final class Extras {
 	 * page as the buyer's choice, so the order has what the buyer submitted
 	 * even when an older repejo_extras call was saved last.
 	 *
+	 * A covered cost was quoted for one method and payer type, and Repejo
+	 * accepts it only for those: when the posted ones differ the answer is
+	 * "changed" with the field that changed, and the next quote is for the
+	 * posted choice.
+	 *
 	 * @param array<string, mixed> $post Unslashed checkout form.
-	 * @return array{status: string, field: string} Status "ok" or "malformed".
+	 * @return array{status: string, field: string} Status "ok", "changed" or "malformed".
 	 */
 	public function take_posted( array $post ): array {
 		$choice = ExtrasChoice::from_post(
@@ -206,11 +211,21 @@ final class Extras {
 			);
 		}
 
+		$quoted = ExtrasChoice::from_session( $this->store->get( self::CHOICE_KEY ) );
+		$quote  = $this->store->get( self::QUOTE_KEY );
+		$priced = $choice->cover && is_array( $quote ) && is_int( $quote['cost'] ?? null ) && $quote['cost'] > 0;
 		$this->store->set( self::CHOICE_KEY, $choice->to_array() );
 
+		$field = '';
+		if ( $priced && $quoted->payment_method !== $choice->payment_method ) {
+			$field = self::POSTED_METHOD;
+		} elseif ( $priced && $quoted->payer_type !== $choice->payer_type ) {
+			$field = CompanyFields::CHECKBOX;
+		}
+
 		return array(
-			'status' => 'ok',
-			'field'  => '',
+			'status' => '' === $field ? 'ok' : 'changed',
+			'field'  => $field,
 		);
 	}
 
@@ -222,6 +237,10 @@ final class Extras {
 		$taken = $this->take_posted( wp_unslash( $_POST ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- WooCommerce verified the checkout nonce.
 		if ( 'malformed' === $taken['status'] ) {
 			wc_add_notice( __( 'Vi kunde inte läsa extra gåva och transaktionskostnad. Ladda om sidan och försök igen.', 'repejo-woocommerce' ), 'error' );
+		}
+		if ( 'changed' === $taken['status'] ) {
+			wc_add_notice( __( 'Transaktionskostnaden räknades fram för ett annat betalsätt eller en annan köpartyp. Kontrollera beloppet och betala igen.', 'repejo-woocommerce' ), 'error', array( 'id' => $taken['field'] ) );
+			WC()->session->set( 'refresh_totals', true );
 		}
 	}
 
