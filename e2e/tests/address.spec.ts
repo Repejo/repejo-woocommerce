@@ -46,8 +46,8 @@ test("Adress via personnummer", async ({ buyer, page }) => {
     postcode: "111 53",
     city: "Stockholm",
   });
-  expect(paid.meta).not.toContain("2392");
-  expect(paid.notes.join(" ")).not.toContain("2392");
+  expect(paid.meta).not.toContain("900425");
+  expect(paid.notes.join(" ")).not.toContain("900425");
 });
 
 test("Okänt personnummer", async ({ buyer }) => {

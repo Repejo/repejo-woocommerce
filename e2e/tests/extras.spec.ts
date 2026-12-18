@@ -32,7 +32,7 @@ test("Täck avgiften med kort", async ({ buyer, page }) => {
 
   await expectOrderReceived(page, placed.id);
   const paid = await expectOrderStatus(placed.id, "processing");
-  await expect.poll(() => transaction(paid)?.cover_transaction_cost_amount).toBe("7.35");
+  await expect.poll(() => transaction(paid)?.order.cover_transaction_cost_amount).toBe("7.35");
   expect(transaction(paid)?.order.order_lines).toEqual([
     expect.objectContaining({ product_reference: PRODUCTS.get290.sku, total: "290.00" }),
     expect.objectContaining({ type: "transaction_cost", total: "7.35" }),

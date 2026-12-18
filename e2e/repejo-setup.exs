@@ -76,20 +76,22 @@ branding_attrs = %{
   "predefined_amounts" => [25, 50, 75]
 }
 
+# The checkout's branding starts from the organisation default on every run,
+# as a checkout created in the back office does: it carries the colours.
+branding =
+  Organisation.branding_default(org.name)
+  |> Shared.struct_to_map_recursive()
+  |> Map.new(fn {key, value} -> {to_string(key), value} end)
+  |> Map.merge(branding_attrs)
+
 checkout =
   case CustomerRepo.get_by(Checkout, slug: slug) do
     %Checkout{} = checkout ->
       checkout
-      |> Checkout.changeset(Map.put(attrs, "branding", branding_attrs))
+      |> Checkout.changeset(Map.put(attrs, "branding", branding))
       |> CustomerRepo.update!()
 
     nil ->
-      branding =
-        Organisation.branding_default(org.name)
-        |> Shared.struct_to_map_recursive()
-        |> Map.new(fn {key, value} -> {to_string(key), value} end)
-        |> Map.merge(branding_attrs)
-
       %Checkout{}
       |> Checkout.changeset(Map.merge(attrs, %{"slug" => slug, "branding" => branding}))
       |> CustomerRepo.insert!()
