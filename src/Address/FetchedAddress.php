@@ -21,7 +21,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 final class FetchedAddress {
 
-	public const FIELD = 'repejo_personal_identity_number';
+	public const FIELD = 'repejo_address_fetched';
 
 	private const FIELDS = array( 'first_name', 'last_name', 'street', 'postal_code', 'city' );
 
@@ -84,21 +84,19 @@ final class FetchedAddress {
 
 	/**
 	 * The posted checkout data for the order: the real fetched values in the
-	 * billing fields while the posted personnummer is the fetched one and the
-	 * buyer does not buy as a company, and never the personnummer itself.
+	 * billing fields when the buyer placed the order with the fetched
+	 * address (FIELD is "1") and does not buy as a company. The browser
+	 * clears the fetched address when the buyer changes the personnummer.
 	 * keep is false when the fetched address no longer applies.
 	 *
 	 * @param array<string, mixed> $data
 	 * @return array{data: array<string, mixed>, keep: bool}
 	 */
 	public static function apply_to_posted( ?self $fetched, array $data ): array {
-		$typed = isset( $data[ self::FIELD ] ) && is_scalar( $data[ self::FIELD ] ) ? (string) $data[ self::FIELD ] : '';
+		$marked = isset( $data[ self::FIELD ] ) && '1' === $data[ self::FIELD ];
 		unset( $data[ self::FIELD ] );
 
-		$applies = null !== $fetched
-			&& '' !== self::digits( $typed )
-			&& self::digits( $typed ) === $fetched->personal_number
-			&& empty( $data[ CompanyFields::CHECKBOX ] );
+		$applies = null !== $fetched && $marked && empty( $data[ CompanyFields::CHECKBOX ] );
 
 		if ( ! $applies ) {
 			return array(

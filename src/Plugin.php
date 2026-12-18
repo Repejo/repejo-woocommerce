@@ -38,6 +38,7 @@ final class Plugin {
 		add_filter( 'woocommerce_payment_gateways', array( $this, 'add_gateway' ) );
 		( new Admin() )->register();
 		( new Checkout\ClassicCheckout() )->register();
+		( new Checkout\CheckoutPage() )->register();
 		( new Company\CompanyFields() )->register();
 		( new Address\AddressLookup() )->register();
 		Checkout\Extras::create()->register();

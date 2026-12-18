@@ -29,7 +29,7 @@ final class FetchedAddressTest extends TestCase {
 	private function posted( array $overrides = array() ): array {
 		return array_merge(
 			array(
-				FetchedAddress::FIELD => '19900425-2392',
+				FetchedAddress::FIELD => '1',
 				'billing_first_name'  => '',
 				'billing_last_name'   => '',
 				'billing_address_1'   => '',
@@ -76,7 +76,7 @@ final class FetchedAddressTest extends TestCase {
 		$this->assertNull( FetchedAddress::from_array( array( 'personal_number' => '199004252392' ) ) );
 	}
 
-	public function test_fills_the_billing_fields_with_the_real_values_and_drops_the_personnummer(): void {
+	public function test_fills_the_billing_fields_with_the_real_values_when_the_buyer_paid_with_the_fetched_address(): void {
 		$result = FetchedAddress::apply_to_posted( $this->fetched(), $this->posted() );
 
 		$this->assertTrue( $result['keep'] );
@@ -95,17 +95,10 @@ final class FetchedAddressTest extends TestCase {
 		);
 	}
 
-	public function test_the_same_number_with_other_separators_still_fills(): void {
-		$result = FetchedAddress::apply_to_posted( $this->fetched(), $this->posted( array( FetchedAddress::FIELD => ' 19900425 2392 ' ) ) );
-
-		$this->assertTrue( $result['keep'] );
-		$this->assertSame( 'Anders', $result['data']['billing_first_name'] );
-	}
-
-	public function test_a_changed_personnummer_drops_the_fetched_address(): void {
+	public function test_an_order_without_the_fetched_address_drops_it(): void {
 		$posted = $this->posted(
 			array(
-				FetchedAddress::FIELD => '19900425-2393',
+				FetchedAddress::FIELD => '0',
 				'billing_first_name'  => 'Eva',
 			)
 		);
@@ -118,8 +111,11 @@ final class FetchedAddressTest extends TestCase {
 		$this->assertArrayNotHasKey( FetchedAddress::FIELD, $result['data'] );
 	}
 
-	public function test_an_emptied_personnummer_drops_the_fetched_address(): void {
-		$result = FetchedAddress::apply_to_posted( $this->fetched(), $this->posted( array( FetchedAddress::FIELD => '' ) ) );
+	public function test_an_order_from_a_form_without_the_field_drops_the_fetched_address(): void {
+		$posted = $this->posted();
+		unset( $posted[ FetchedAddress::FIELD ] );
+
+		$result = FetchedAddress::apply_to_posted( $this->fetched(), $posted );
 
 		$this->assertFalse( $result['keep'] );
 		$this->assertSame( '', $result['data']['billing_first_name'] );
@@ -132,7 +128,7 @@ final class FetchedAddressTest extends TestCase {
 		$this->assertSame( '', $result['data']['billing_first_name'] );
 	}
 
-	public function test_without_a_fetched_address_only_the_personnummer_is_dropped(): void {
+	public function test_without_a_fetched_address_only_the_marker_is_dropped(): void {
 		$result = FetchedAddress::apply_to_posted( null, $this->posted() );
 
 		$this->assertFalse( $result['keep'] );

@@ -1,6 +1,6 @@
 /**
  * The only file that knows the <repejo-payment> element's interface. Adapt
- * this file when the element changes; checkout.js talks to it through
+ * this file when the element changes; order-pay.js talks to it through
  * window.RepejoElement.
  */
 (function () {
@@ -9,7 +9,7 @@
 	var TAG = 'repejo-payment';
 	var LOAD_TIMEOUT_MS = 15000;
 
-	/** The element inside root: #repejo-home, or a gateway's slot on the order-pay page. */
+	/** The element inside root: a gateway's slot on the order-pay page. */
 	function find(root) {
 		return root ? root.querySelector(TAG) : null;
 	}
@@ -32,17 +32,6 @@
 		]).then(function () {
 			return el;
 		});
-	}
-
-	/** method: "card", "swish" or "invoice"; the element shows only that method. */
-	function setMethod(el, method) {
-		if (el && method && el.getAttribute('method') !== method) el.setAttribute('method', method);
-	}
-
-	function setAmount(el, amount, currency) {
-		if (!el) return;
-		if (amount && el.getAttribute('amount') !== amount) el.setAttribute('amount', amount);
-		if (currency && el.getAttribute('currency') !== currency) el.setAttribute('currency', currency);
 	}
 
 	/**
@@ -94,17 +83,6 @@
 		return !!result && ['succeeded', 'processing', 'awaiting_payment'].indexOf(result.status) !== -1;
 	}
 
-	/** fn: () => Promise<{ sessionToken, shortCode, returnUrl }>. */
-	function onBeforeWalletPay(el, fn) {
-		whenDefined(el).then(function (el) {
-			el.onBeforeWalletPay = function () {
-				return fn().then(function (session) {
-					return { sessionToken: session.sessionToken, returnUrl: session.returnUrl };
-				});
-			};
-		}, function () {});
-	}
-
 	function on(name, handler) {
 		document.addEventListener('repejo:' + name, function (event) {
 			handler(event.detail || {}, event);
@@ -114,13 +92,10 @@
 	window.RepejoElement = {
 		find: find,
 		all: all,
-		setMethod: setMethod,
-		setAmount: setAmount,
 		setCompany: setCompany,
 		validate: validate,
 		pay: pay,
 		isPaid: isPaid,
-		onBeforeWalletPay: onBeforeWalletPay,
 		on: on,
 	};
 })();
