@@ -171,11 +171,23 @@ final class ExtrasTest extends TestCase {
 		$this->assertSame( 502, $this->extras->answer( self::POST, true )['status'] );
 	}
 
-	public function test_a_failed_quote_is_asked_again(): void {
+	public function test_a_failed_quote_is_answered_from_the_cache_for_thirty_seconds(): void {
 		$this->quote = static function (): int {
 			throw new ApiException( 0, 'http_error' );
 		};
 		$this->extras->answer( self::POST, true );
+		$this->now += 29;
+
+		$this->assertSame( 502, $this->extras->answer( self::POST, true )['status'] );
+		$this->assertCount( 1, $this->quotes );
+	}
+
+	public function test_a_failed_quote_is_asked_again_after_thirty_seconds(): void {
+		$this->quote = static function (): int {
+			throw new ApiException( 0, 'http_error' );
+		};
+		$this->extras->answer( self::POST, true );
+		$this->now += 30;
 		$this->quote = static function (): int {
 			return 400;
 		};
@@ -195,6 +207,17 @@ final class ExtrasTest extends TestCase {
 
 	public function test_a_gift_that_is_not_a_number_is_a_400(): void {
 		$this->assertSame( 400, $this->extras->answer( array_merge( self::POST, array( 'extra_gift' => '1e9' ) ), true )['status'] );
+	}
+
+	public function test_a_session_gets_a_limited_number_of_answers(): void {
+		for ( $call = 0; $call < Extras::PER_SESSION; $call++ ) {
+			$this->assertSame( 200, $this->extras->answer( array_merge( self::POST, array( 'extra_gift' => (string) ( $call + 1 ) ) ), true )['status'] );
+		}
+
+		$answer = $this->extras->answer( array_merge( self::POST, array( 'extra_gift' => '999' ) ), true );
+
+		$this->assertSame( array( 429, 'too_many_requests' ), array( $answer['status'], $answer['body']['error'] ) );
+		$this->assertSame( Extras::PER_SESSION * 100, ExtrasChoice::from_session( $this->store->get( Extras::CHOICE_KEY ) )->gift_minor );
 	}
 
 	public function test_a_malformed_choice_is_a_400_and_keeps_the_stored_one(): void {

@@ -86,7 +86,7 @@ final class ExtrasDecisionTest extends TestCase {
 		$key   = ExtrasDecision::quote_key( 29000, $this->choice(), 'SEK' );
 		$cache = ExtrasDecision::cache_entry( $key, 400, 1000 );
 
-		$this->assertSame( array( 'hit' => true, 'cost' => 400 ), ExtrasDecision::cached( $cache, ExtrasDecision::quote_key( 29000, $this->choice(), 'SEK' ), 1000 ) );
+		$this->assertSame( array( 'hit' => true, 'cost' => 400, 'error' => null ), ExtrasDecision::cached( $cache, ExtrasDecision::quote_key( 29000, $this->choice(), 'SEK' ), 1000 ) );
 	}
 
 	public function test_switching_method_asks_for_a_new_quote(): void {
@@ -113,7 +113,7 @@ final class ExtrasDecisionTest extends TestCase {
 	public function test_a_cached_refusal_is_a_hit_without_a_cost(): void {
 		$key = ExtrasDecision::quote_key( 29000, $this->choice(), 'SEK' );
 
-		$this->assertSame( array( 'hit' => true, 'cost' => null ), ExtrasDecision::cached( ExtrasDecision::cache_entry( $key, null, 1000 ), $key, 1000 ) );
+		$this->assertSame( array( 'hit' => true, 'cost' => null, 'error' => null ), ExtrasDecision::cached( ExtrasDecision::cache_entry( $key, null, 1000 ), $key, 1000 ) );
 	}
 
 	public function test_a_quote_is_kept_ten_minutes(): void {

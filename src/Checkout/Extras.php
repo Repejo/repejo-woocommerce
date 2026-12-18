@@ -29,6 +29,8 @@ final class Extras {
 	public const CHOICE_KEY    = 'repejo_extras';
 	public const QUOTE_KEY     = 'repejo_transaction_cost_quote';
 	public const POSTED_METHOD = 'repejo_payment_method';
+	public const CALLS_KEY     = 'repejo_extras_calls';
+	public const PER_SESSION   = 100;
 
 	/** @var ExtrasStore */
 	private $store;
@@ -100,7 +102,10 @@ final class Extras {
 		$this->error = null;
 
 		if ( null !== $key ) {
-			$cached     = ExtrasDecision::cached( $this->store->get( self::QUOTE_KEY ), $key, ( $this->now )() );
+			$cached = ExtrasDecision::cached( $this->store->get( self::QUOTE_KEY ), $key, ( $this->now )() );
+			if ( null !== $cached['error'] ) {
+				$this->error = new ApiException( $cached['error']['status'], $cached['error']['code'] );
+			}
 			$this->cost = $cached['hit'] ? $cached['cost'] : $this->quote( $key, $base, $choice );
 		}
 
@@ -113,6 +118,7 @@ final class Extras {
 		} catch ( ApiException $e ) {
 			if ( 'transaction_cost_not_allowed' !== $e->error_code() ) {
 				$this->error = $e;
+				$this->store->set( self::QUOTE_KEY, ExtrasDecision::failure_entry( $key, $e->status(), $e->error_code(), ( $this->now )() ) );
 				return null;
 			}
 			$cost = null;
@@ -133,6 +139,12 @@ final class Extras {
 		if ( ! $nonce_ok ) {
 			return self::refusal( 403, 'invalid_nonce' );
 		}
+
+		$calls = (int) $this->store->get( self::CALLS_KEY );
+		if ( $calls >= self::PER_SESSION ) {
+			return self::refusal( 429, 'too_many_requests' );
+		}
+		$this->store->set( self::CALLS_KEY, $calls + 1 );
 
 		$choice = ExtrasChoice::from_post( $post );
 		if ( null === $choice ) {

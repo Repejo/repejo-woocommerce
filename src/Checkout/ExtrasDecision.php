@@ -22,6 +22,8 @@ final class ExtrasDecision {
 
 	public const QUOTE_SECONDS = 600;
 
+	public const FAILED_QUOTE_SECONDS = 30;
+
 	public const LINES = array(
 		self::GIFT_ID => 'donation',
 		self::COST_ID => 'transaction_cost',
@@ -61,20 +63,45 @@ final class ExtrasDecision {
 	}
 
 	/**
-	 * @param mixed $stored A cache_entry() from the session.
-	 * @return array{hit: bool, cost: int|null}
+	 * A quote Repejo failed to answer, kept briefly so that a buyer who keeps
+	 * changing the extras does not ask Repejo again on every change.
+	 *
+	 * @return array{key: string, cost: null, until: int, error: array{status: int, code: string}}
+	 */
+	public static function failure_entry( string $key, int $status, string $code, int $now ): array {
+		return array(
+			'key'   => $key,
+			'cost'  => null,
+			'until' => $now + self::FAILED_QUOTE_SECONDS,
+			'error' => array(
+				'status' => $status,
+				'code'   => $code,
+			),
+		);
+	}
+
+	/**
+	 * @param mixed $stored A cache_entry() or failure_entry() from the session.
+	 * @return array{hit: bool, cost: int|null, error: array{status: int, code: string}|null}
 	 */
 	public static function cached( $stored, string $key, int $now ): array {
 		if ( ! is_array( $stored ) || ( $stored['key'] ?? null ) !== $key || (int) ( $stored['until'] ?? 0 ) <= $now ) {
 			return array(
-				'hit'  => false,
-				'cost' => null,
+				'hit'   => false,
+				'cost'  => null,
+				'error' => null,
 			);
 		}
 
+		$error = $stored['error'] ?? null;
+
 		return array(
-			'hit'  => true,
-			'cost' => is_int( $stored['cost'] ?? null ) ? $stored['cost'] : null,
+			'hit'   => true,
+			'cost'  => is_int( $stored['cost'] ?? null ) ? $stored['cost'] : null,
+			'error' => is_array( $error ) ? array(
+				'status' => (int) ( $error['status'] ?? 0 ),
+				'code'   => (string) ( $error['code'] ?? '' ),
+			) : null,
 		);
 	}
 

@@ -117,6 +117,9 @@ visas det i steg 2 och läggs som avgiftsrader på ordern. Transaktionskostnaden
 gäller bara det betalsätt den räknades fram för. Byter köparen betalsätt på
 sidan Betala för order tas den bort, och köparen ser det nya beloppet innan hen
 betalar igen.
+Butiken frågar Repejo om kostnaden högst var tionde minut för samma belopp och
+betalsätt, och väntar 30 sekunder efter ett misslyckat svar. En köpare kan
+ändra extra gåva och transaktionskostnad 100 gånger per besök.
 
 Begränsningar:
 
