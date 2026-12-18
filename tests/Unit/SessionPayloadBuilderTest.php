@@ -341,10 +341,17 @@ final class SessionPayloadBuilderTest extends TestCase {
 		$this->assertSame( array( 'type' => 'swish' ), $payload['payment_method'] );
 	}
 
+	public function test_a_transaction_cost_line_locks_the_session_to_its_method(): void {
+		$payload = $this->build( $this->order( array( 'lines' => self::EXTRAS, 'total' => 34412, 'payment_method' => 'swish_onetime' ) ) );
+
+		$this->assertSame( array( 'swish_onetime' ), $payload['allowed_payment_methods'] );
+	}
+
 	public function test_without_a_transaction_cost_line_no_payment_method_is_sent(): void {
 		$payload = $this->build( $this->order( array( 'lines' => array_slice( self::EXTRAS, 0, 2 ), 'total' => 34000, 'payment_method' => 'swish' ) ) );
 
 		$this->assertArrayNotHasKey( 'payment_method', $payload );
+		$this->assertArrayNotHasKey( 'allowed_payment_methods', $payload );
 	}
 
 	public function test_tax_rounding_never_lands_on_the_transaction_cost(): void {

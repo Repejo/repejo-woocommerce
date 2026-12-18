@@ -66,7 +66,8 @@ final class SessionPayloadBuilder {
 		}
 
 		if ( '' !== $order->payment_method && in_array( 'transaction_cost', array_column( $order->lines, 'type' ), true ) ) {
-			$payload['payment_method'] = array( 'type' => $order->payment_method );
+			$payload['payment_method']          = array( 'type' => $order->payment_method );
+			$payload['allowed_payment_methods'] = array( $order->payment_method );
 		}
 
 		return $payload;
