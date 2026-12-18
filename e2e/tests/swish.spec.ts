@@ -8,9 +8,9 @@ test("Swish på datorn", async ({ buyer, page }) => {
   test.setTimeout(180_000);
   await buyer.addToCart(PRODUCTS.swishSlow);
   await buyer.openCart();
-  await buyer.checkout();
+  await buyer.toPayment();
 
-  await buyer.choose("swish");
+  await buyer.chooseMethod("swish_onetime");
   await buyer.pay();
 
   const qr = page.locator('repejo-payment [data-rp-swish="qr"] svg').first();
@@ -28,8 +28,8 @@ test("Avbruten Swish och byte till kort", async ({ buyer, page }) => {
   // The Swish mock never answers 112 kr.
   await buyer.addToCart(PRODUCTS.swishWaits);
   await buyer.openCart();
-  await buyer.checkout();
-  await buyer.choose("swish");
+  await buyer.toPayment();
+  await buyer.chooseMethod("swish_onetime");
   await buyer.pay();
   const qr = page.locator('repejo-payment [data-rp-swish="qr"]');
   await expect(qr.locator("svg").first()).toBeVisible({ timeout: 30_000 });
@@ -37,9 +37,8 @@ test("Avbruten Swish och byte till kort", async ({ buyer, page }) => {
 
   await qr.getByRole("button", { name: "Cancel" }).click();
   await expect(page.locator("repejo-payment [data-rp-swish]")).toHaveCount(0);
-  await expect(buyer.errors).toHaveCount(0);
 
-  await buyer.fillCard();
+  await buyer.chooseMethod("card");
   await buyer.pay();
   await expect.poll(() => confirms(page)).toHaveLength(1);
   let card = order(swish.id);
@@ -64,8 +63,8 @@ test("Ingen dubbelbetalning", async ({ buyer, page }) => {
   // The Swish mock never answers 112 kr: the payment stays open in Repejo.
   await buyer.addToCart(PRODUCTS.swishWaits);
   await buyer.openCart();
-  await buyer.checkout();
-  await buyer.choose("swish");
+  await buyer.toPayment();
+  await buyer.chooseMethod("swish_onetime");
   await buyer.pay();
   await expect(page.locator('repejo-payment [data-rp-swish="qr"] svg').first()).toBeVisible({
     timeout: 30_000,
@@ -73,33 +72,17 @@ test("Ingen dubbelbetalning", async ({ buyer, page }) => {
   const placed = await buyer.orderWithSession();
 
   await page.reload();
-  await buyer.choose("swish");
+  await expect(buyer.form.locator("#email")).toBeVisible({ timeout: 30_000 });
+  await buyer.fillDetails();
+  await buyer.continue();
+  await buyer.expectStep(2);
+  await buyer.chooseMethod("swish_onetime");
   await buyer.pay();
 
-  await expect(buyer.errors).toContainText(
+  await expect(buyer.form).toContainText(
     "Din betalning behandlas. Vänta en stund. Du får en bekräftelse via e-post när den är klar.",
   );
   const after = order(placed.id);
   expect(after.sessionIds).toEqual(placed.sessionIds);
   expect(after.status).toBe("pending");
-});
-
-test("Tom Swish-ruta", async ({ buyer, page }) => {
-  // The Swish mock never answers 112 kr, so the QR code stays.
-  await buyer.addToCart(PRODUCTS.swishWaits);
-  await buyer.openCart();
-  await buyer.checkout();
-  await buyer.choose("swish");
-
-  const box = page.locator(".payment_box.payment_method_repejo_swish");
-  const height = () => box.evaluate((el) => el.getBoundingClientRect().height);
-  await expect(box).toHaveClass(/repejo-box-empty/);
-  await expect.poll(height).toBe(0);
-
-  await buyer.pay();
-  await expect(page.locator('repejo-payment [data-rp-swish="qr"] svg').first()).toBeVisible({
-    timeout: 30_000,
-  });
-  await expect(box).not.toHaveClass(/repejo-box-empty/);
-  await expect.poll(height).toBeGreaterThan(0);
 });

@@ -10,20 +10,28 @@ const UNKNOWN = "19990909-9997";
 test("Adress via personnummer", async ({ buyer, page }) => {
   await buyer.addToCart(PRODUCTS.vara100);
   await buyer.openCart();
-  await page.locator(".wc-proceed-to-checkout a.checkout-button").click();
+  await buyer.goToCheckout();
 
-  await page.locator("#repejo_personal_identity_number").fill(KNOWN);
-  await page.getByRole("button", { name: "Hämta adress" }).click();
+  await buyer.fetchAddress(KNOWN);
 
-  const box = page.locator(".repejo-address-box");
-  await expect(box).toBeVisible();
-  await expect(box).not.toContainText("Anders");
-  await expect(box).not.toContainText("Sveavägen");
-  await expect(page.locator("#billing_address_1_field")).toBeHidden();
+  const f = buyer.form;
+  await expect(f.locator("#first_name")).toHaveAttribute("readonly", "");
+  await expect(f.locator("#first_name")).toHaveValue(/^A\*+s$/);
+  await expect(f.locator("#address_street")).toHaveValue(/^Sv\*+02$/);
+  const shown = await Promise.all(
+    ["#first_name", "#last_name", "#address_street", "#address_zip", "#address_city"].map((id) =>
+      f.locator(id).inputValue(),
+    ),
+  );
+  for (const real of ["Anders", "Svensson", "Sveavägen", "Stockholm"]) {
+    expect(shown.join(" ")).not.toContain(real);
+    expect(await page.content()).not.toContain(real);
+  }
 
-  await page.locator("#billing_phone").fill("0701234567");
-  await page.locator("#billing_email").fill(buyer.email);
-  await buyer.fillCard();
+  await buyer.fillDetails({ addressFetched: true });
+  await buyer.continue();
+  await buyer.expectStep(2);
+  await buyer.chooseMethod("card");
   await buyer.pay();
   await expect.poll(() => confirms(page)).toHaveLength(1);
   const placed = await buyer.orderWithSession();
@@ -39,19 +47,18 @@ test("Adress via personnummer", async ({ buyer, page }) => {
     city: "Stockholm",
   });
   expect(paid.meta).not.toContain("2392");
+  expect(paid.notes.join(" ")).not.toContain("2392");
 });
 
-test("Okänt personnummer", async ({ buyer, page }) => {
+test("Okänt personnummer", async ({ buyer }) => {
   await buyer.addToCart(PRODUCTS.vara100);
   await buyer.openCart();
-  await page.locator(".wc-proceed-to-checkout a.checkout-button").click();
+  await buyer.goToCheckout();
 
-  await page.locator("#repejo_personal_identity_number").fill(UNKNOWN);
-  await page.getByRole("button", { name: "Hämta adress" }).click();
+  await buyer.fetchAddress(UNKNOWN);
 
-  await expect(page.locator(".repejo-address-status")).toHaveText(
-    "Vi hittade ingen adress för personnumret. Fyll i adressen själv.",
-  );
-  await expect(page.locator(".repejo-address-box")).toBeHidden();
-  await expect(page.locator("#billing_address_1_field")).toBeVisible();
+  await expect(buyer.form.locator("[data-rp-address-not-found]")).toBeVisible();
+  await expect(buyer.form.locator("#address_street")).not.toHaveAttribute("readonly", "");
+  await buyer.form.locator("#address_street").fill("Storgatan 1");
+  await expect(buyer.form.locator("#address_street")).toHaveValue("Storgatan 1");
 });

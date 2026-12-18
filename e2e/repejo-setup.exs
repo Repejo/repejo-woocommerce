@@ -66,18 +66,29 @@ attrs = %{
 
 # The plugin's "Hämta adress" asks Repejo, which answers only for an :api
 # checkout with the address lookup on. In dev, NuSvar is Nusvar.MockClient.
-lookup = %{"personal_identity_number_fetch_address" => true}
+# The checkout page offers the fee cover and an extra gift of 25, 50 or 75 kr.
+branding_attrs = %{
+  "personal_identity_number_fetch_address" => true,
+  "cover_transaction_cost" => true,
+  "cover_transaction_cost_pre_checked" => false,
+  "extra_gift_enabled" => true,
+  "extra_gift_label" => %{"sv" => "Extra gåva"},
+  "predefined_amounts" => [25, 50, 75]
+}
 
 checkout =
   case CustomerRepo.get_by(Checkout, slug: slug) do
     %Checkout{} = checkout ->
-      checkout |> Checkout.changeset(Map.put(attrs, "branding", lookup)) |> CustomerRepo.update!()
+      checkout
+      |> Checkout.changeset(Map.put(attrs, "branding", branding_attrs))
+      |> CustomerRepo.update!()
 
     nil ->
       branding =
         Organisation.branding_default(org.name)
         |> Shared.struct_to_map_recursive()
-        |> Map.put(:personal_identity_number_fetch_address, true)
+        |> Map.new(fn {key, value} -> {to_string(key), value} end)
+        |> Map.merge(branding_attrs)
 
       %Checkout{}
       |> Checkout.changeset(Map.merge(attrs, %{"slug" => slug, "branding" => branding}))
