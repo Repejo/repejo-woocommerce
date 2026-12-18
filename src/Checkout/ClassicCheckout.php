@@ -11,6 +11,7 @@ declare(strict_types=1);
 namespace Repejo\WooCommerce\Checkout;
 
 use Repejo\WooCommerce\Order\Meta;
+use Repejo\WooCommerce\Order\OrderLock;
 use Repejo\WooCommerce\Order\PaymentError;
 use Repejo\WooCommerce\Order\PaymentSessions;
 use Repejo\WooCommerce\Settings;
@@ -23,6 +24,10 @@ final class ClassicCheckout {
 
 	public const ELEMENT_HANDLE = 'repejo-checkout-element';
 	public const PAY_ORDER_AJAX = 'repejo_pay_order';
+
+	private const KEPT    = 'kept';
+	private const DROPPED = 'dropped';
+	private const PAID    = 'paid';
 
 	public function register(): void {
 		add_filter( 'woocommerce_update_order_review_fragments', array( $this, 'amount_fragment' ) );
@@ -173,12 +178,21 @@ final class ClassicCheckout {
 		$order->set_payment_method( $gateways[ $gateway_id ] ?? $gateway_id );
 		$order->save();
 
-		if ( self::drop_stale_cost( $order, $gateway_id ) ) {
-			wc_add_notice( __( 'Transaktionskostnaden gällde ett annat betalsätt och är borttagen. Kontrollera beloppet och betala igen.', 'repejo-woocommerce' ), 'notice' );
-			wp_send_json( array( 'result' => 'success', 'redirect' => $order->get_checkout_payment_url() ) );
-		}
-
 		try {
+			$dropped = OrderLock::run(
+				$order->get_id(),
+				static function ( \WC_Order $fresh ) use ( $gateway_id ): string {
+					return self::drop_stale_cost( $fresh, $gateway_id );
+				}
+			);
+			if ( self::PAID === $dropped ) {
+				wp_send_json( array( 'result' => 'success', 'redirect' => $order->get_checkout_order_received_url() ) );
+			}
+			if ( self::DROPPED === $dropped ) {
+				wc_add_notice( __( 'Transaktionskostnaden gällde ett annat betalsätt och är borttagen. Kontrollera beloppet och betala igen.', 'repejo-woocommerce' ), 'notice' );
+				wp_send_json( array( 'result' => 'success', 'redirect' => $order->get_checkout_payment_url() ) );
+			}
+
 			$pay = PaymentSessions::from_settings()->start( $order );
 		} catch ( PaymentError $e ) {
 			wp_send_json( array( 'result' => 'failure', 'message' => $e->getMessage() ), 502 );
@@ -193,9 +207,14 @@ final class ClassicCheckout {
 
 	/**
 	 * Removes a covered transaction cost that was quoted for another method
-	 * than the one the buyer pays with now. Returns whether it did.
+	 * than the one the buyer pays with now. The previous payment session is
+	 * ended first, so it cannot be paid at the old amount; when it is paid
+	 * already the cost stays.
+	 *
+	 * @return string KEPT, DROPPED or PAID.
+	 * @throws PaymentError When the previous session may still be paid.
 	 */
-	private static function drop_stale_cost( \WC_Order $order, string $gateway_id ): bool {
+	private static function drop_stale_cost( \WC_Order $order, string $gateway_id ): string {
 		$cost_items = array();
 		foreach ( $order->get_items( 'fee' ) as $item_id => $item ) {
 			if ( 'transaction_cost' === $item->get_meta( Meta::LINE ) ) {
@@ -204,7 +223,10 @@ final class ClassicCheckout {
 		}
 
 		if ( ! CheckoutPageDecision::drop_cost_on_order_pay( array() !== $cost_items, (string) $order->get_meta( Meta::CHOSEN_METHOD ), $gateway_id ) ) {
-			return false;
+			return self::KEPT;
+		}
+		if ( ! PaymentSessions::from_settings()->end_previous_attempt( $order ) ) {
+			return self::PAID;
 		}
 
 		foreach ( $cost_items as $item_id ) {
@@ -215,6 +237,6 @@ final class ClassicCheckout {
 		$order->add_order_note( __( 'Transaktionskostnaden togs bort: köparen bytte betalsätt på sidan Betala för order.', 'repejo-woocommerce' ) );
 		$order->save();
 
-		return true;
+		return self::DROPPED;
 	}
 }

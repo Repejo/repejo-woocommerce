@@ -1,7 +1,7 @@
 import { declineNextCard } from "../helpers/stripe";
 import { expect, test } from "../helpers/test";
 import { expectOrderReceived, expectOrderStatus, kr, PRODUCTS } from "../helpers/shop";
-import { order } from "../helpers/wp";
+import { order, webhooks } from "../helpers/wp";
 
 test("Order-pay-sidan utan nyckel", async ({ buyer, page, browser }) => {
   // A declined card leaves an unpaid order, which has an order-pay page.
@@ -66,6 +66,12 @@ test("Byte av betalsätt på order-pay-sidan tar bort avgiften", async ({ buyer,
   const dropped = order(placed.id);
   expect(dropped.total).toBe("290.00");
   expect(dropped.fees).toEqual([]);
+  expect(dropped.sessionId).toBe("");
+  await expect
+    .poll(() =>
+      webhooks().some((w) => w.type === "payment_session.cancelled" && w.body?.data?.id === placed.sessionId),
+    )
+    .toBe(true);
   expect(dropped.notes).toContainEqual(
     expect.stringContaining(
       "Transaktionskostnaden togs bort: köparen bytte betalsätt på sidan Betala för order.",
