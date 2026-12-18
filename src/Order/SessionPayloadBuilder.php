@@ -65,14 +65,20 @@ final class SessionPayloadBuilder {
 			$payload['order']['shipping'] = $shipping;
 		}
 
+		if ( '' !== $order->payment_method && in_array( 'transaction_cost', array_column( $order->lines, 'type' ), true ) ) {
+			$payload['payment_method']          = array( 'type' => $order->payment_method );
+			$payload['allowed_payment_methods'] = array( $order->payment_method );
+		}
+
 		return $payload;
 	}
 
 	/**
 	 * The lines with WooCommerce's tax rounding residue moved onto the
 	 * largest line, so that the line totals plus shipping equal the order
-	 * total to the öre. A gap larger than one öre per line is not rounding
-	 * and is left for Repejo to refuse.
+	 * total to the öre. The transaction cost never takes it: Repejo checks
+	 * that line against its own price. A gap larger than one öre per line is
+	 * not rounding and is left for Repejo to refuse.
 	 *
 	 * @return array<int, array{type: string, name: string, sku: string, quantity: int, subtotal_minor: int, total_minor: int}>
 	 */
@@ -93,6 +99,9 @@ final class SessionPayloadBuilder {
 
 		$largest = null;
 		foreach ( $lines as $index => $line ) {
+			if ( 'transaction_cost' === $line['type'] ) {
+				continue;
+			}
 			if ( null === $largest || $line['total_minor'] > $lines[ $largest ]['total_minor'] ) {
 				$largest = $index;
 			}

@@ -9,6 +9,8 @@ declare(strict_types=1);
 
 namespace Repejo\WooCommerce\Order;
 
+use Repejo\WooCommerce\Checkout\ExtrasDecision;
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
@@ -47,14 +49,10 @@ final class OrderSnapshotFactory {
 			if ( ! $fee instanceof \WC_Order_Item_Fee ) {
 				continue;
 			}
-			$total   = Money::to_minor( (float) $fee->get_total() + (float) $fee->get_total_tax() );
-			$lines[] = array(
-				'type'           => 'fee',
-				'name'           => $fee->get_name(),
-				'sku'            => '',
-				'quantity'       => 1,
-				'subtotal_minor' => $total,
-				'total_minor'    => $total,
+			$lines[] = self::fee_line(
+				$fee->get_name(),
+				Money::to_minor( (float) $fee->get_total() + (float) $fee->get_total_tax() ),
+				(string) $fee->get_meta( Meta::LINE )
 			);
 		}
 
@@ -90,7 +88,26 @@ final class OrderSnapshotFactory {
 			'yes' === $order->get_meta( Meta::IS_COMPANY ),
 			(string) $order->get_meta( Meta::ORGANISATION_NUMBER ),
 			$lines,
-			$shipping
+			$shipping,
+			(string) $order->get_meta( Meta::CHOSEN_METHOD )
+		);
+	}
+
+	/**
+	 * A fee line. The extra gift and the transaction cost carry their
+	 * Repejo line type in the fee item's meta.
+	 *
+	 * @param string $repejo_line The fee item's _repejo_line meta.
+	 * @return array{type: string, name: string, sku: string, quantity: int, subtotal_minor: int, total_minor: int}
+	 */
+	public static function fee_line( string $name, int $total_minor, string $repejo_line ): array {
+		return array(
+			'type'           => in_array( $repejo_line, ExtrasDecision::LINES, true ) ? $repejo_line : 'fee',
+			'name'           => $name,
+			'sku'            => '',
+			'quantity'       => 1,
+			'subtotal_minor' => $total_minor,
+			'total_minor'    => $total_minor,
 		);
 	}
 }
