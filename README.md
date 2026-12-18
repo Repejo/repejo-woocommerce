@@ -155,8 +155,9 @@ Fältet är frivilligt. WooCommerce vanliga kassa har inte fältet.
   den hämtade adressen, och köparen hämtar en ny eller fyller i adressen själv.
   Butiken kontrollerar inte själv att personnumret är detsamma.
 - Personnumret sparas inte på ordern.
-- En köpare kan hämta adresser 5 gånger per besök, och 20 gånger per timme från
-  samma IP-adress. Repejo har en egen gräns per organisation.
+- En köpare kan hämta adresser 5 gånger per besök. Från samma IP-adress går det
+  att hämta 500 gånger per timme, så att många köpare bakom samma nätverk inte
+  stoppar varandra. Repejo har en egen gräns per organisation.
 - Går det inte att hämta adressen visas ett meddelande, och köparen fyller i
   adressen själv.
 

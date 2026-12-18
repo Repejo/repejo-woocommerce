@@ -2,7 +2,8 @@
 /**
  * How many address lookups a buyer may make: PER_SESSION per WooCommerce
  * session, and PER_IP per IP address in an hour that starts at that
- * address's first lookup. The address is kept only as a hash.
+ * address's first lookup. PER_IP is a ceiling high enough for many buyers
+ * behind one NAT. The address is kept only as a hash.
  *
  * @package Repejo\WooCommerce
  */
@@ -18,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 final class LookupLimits {
 
 	public const PER_SESSION = 5;
-	public const PER_IP      = 20;
+	public const PER_IP      = 500;
 	public const IP_WINDOW   = 3600;
 	public const SESSION_KEY = 'repejo_address_lookups';
 
